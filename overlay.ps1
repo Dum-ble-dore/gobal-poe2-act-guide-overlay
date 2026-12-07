@@ -101,7 +101,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     static void DpiOff(IntPtr old) { if (old != IntPtr.Zero) { try { SetThreadDpiAwarenessContext(old); } catch { } } }
     static readonly IntPtr TOPMOST = new IntPtr(-1), NOTOPMOST = new IntPtr(-2);
     // frameless: hide the Edge title bar with a window region; move/resize driven from the page
-    bool frameless = true; string frameKey = ""; int dragMode = 0; PT dragPt; RECT dragWin;
+    bool frameless = false; bool frameTouched = false; string frameKey = ""; int dragMode = 0; PT dragPt; RECT dragWin;
     System.Windows.Forms.Timer dragTimer;
     const uint SWP_FLAGS = 0x0001 | 0x0002 | 0x0010; // NOSIZE|NOMOVE|NOACTIVATE
 
@@ -180,7 +180,6 @@ public class OverlayCtl : NativeWindow, IDisposable {
         menu.Items.Add("클릭 통과 켜기/끄기   (Ctrl+Alt+X)", null, (s, e) => { clickThrough = !clickThrough; Apply(); });
         menu.Items.Add("항상 위 켜기/끄기   (Ctrl+Alt+T)", null, (s, e) => { onTop = !onTop; Apply(); });
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("창 제목 표시줄 숨기기/보이기", null, (s, e) => { frameless = !frameless; SetCfg("Frameless", frameless ? "1" : "0"); frameKey = ""; ApplyFrame(); });
         menu.Items.Add("창 위치 초기화", null, (s, e) => { if (target != IntPtr.Zero) SetWindowPos(target, IntPtr.Zero, 80, 80, 0, 0, 0x0001 | 0x0004 | 0x0010); });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("관리자 권한으로 다시 실행", null, (s, e) => RestartAsAdmin());
@@ -191,7 +190,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         timer.Tick += (s, e) => Tick();
         timer.Start();
         LoadPeekKey();
-        frameless = ReadKey(CfgPath, "Frameless") != "0";
+        frameless = ReadKey(CfgPath, "Frameless") == "1";   // off unless asked for
         dragTimer = new System.Windows.Forms.Timer();
         dragTimer.Interval = 15;
         dragTimer.Tick += (s, e) => DragTick();
@@ -419,7 +418,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         try {
             string js = "window.__ovState&&window.__ovState({\"level\":" + level + ",\"name\":\"" + J(charName) + "\",\"cls\":\"" + J(charClass) +
                 "\",\"t\":" + (stamp % 100000000) + ",\"log\":\"" + J(logPath) + "\",\"raw\":\"" + J(rawLine) + "\",\"area\":\"" + J(area) + "\",\"scene\":\"" + J(scene) + "\",\"alvl\":" + areaLevel + ",\"live\":1,\"note\":\"" + J(note) + "\",\"only\":\"" + J(onlyChar) + "\",\"chars\":" + CharsJson() + ",\"cfgchar\":" + (ReadKey(CfgPath, "Character") != null ? 1 : 0) + ",\"league\":\"" + J(ReadKey(CfgPath, "League")) + "\",\"op\":" + opacity + ",\"top\":" + (onTop ? 1 : 0) + ",\"ct\":" + (clickThrough ? 1 : 0) +
-                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"upd\":\"" + J(updPhase) + "\",\"updmsg\":\"" + J(updMsg) + "\",\"updnew\":\"" + J(updNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (updHold ? 1 : 0) + "});";
+                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"frameless\":" + (frameless ? 1 : 0) + ",\"upd\":\"" + J(updPhase) + "\",\"updmsg\":\"" + J(updMsg) + "\",\"updnew\":\"" + J(updNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (updHold ? 1 : 0) + "});";
             charsDirty = false;
             File.WriteAllText(Path.Combine(dir, "state.js"), js, new UTF8Encoding(false));
         } catch { }
@@ -599,7 +598,8 @@ public class OverlayCtl : NativeWindow, IDisposable {
     bool rgnCleared = false;
     void ApplyFrameCore() {
         if (target == IntPtr.Zero || !IsWindow(target)) return;
-        if (!rgnCleared) { rgnCleared = true; SetWindowRgn(target, IntPtr.Zero, true); }
+        if (!frameless && !frameTouched) return;   // never touch the Edge frame unless asked
+        frameTouched = true;
         // hide the title bar by removing the caption/size-frame styles (DPI independent)
         const long CAP = 0x00C00000L, THICK = 0x00040000L;
         long st = (IntPtr.Size == 8 ? GetWL64(target, -16).ToInt64() : GetWL32(target, -16)) & 0xFFFFFFFFL;
@@ -610,7 +610,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     }
 
     void StartDrag(int mode) {
-        if (target == IntPtr.Zero || (GetAsyncKeyState(0x01) & 0x8000) == 0) return;
+        if (!frameless || target == IntPtr.Zero || (GetAsyncKeyState(0x01) & 0x8000) == 0) return;
         IntPtr dc = DpiOn();
         try { GetCursorPos(out dragPt); GetWindowRect(target, out dragWin); } finally { DpiOff(dc); }
         dragMode = mode; dragTimer.Start();
