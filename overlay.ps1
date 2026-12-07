@@ -1,0 +1,620 @@
+﻿# Varashta Guide Overlay launcher (Windows 10/11, no install needed)
+# Opens overlay.html in an Edge app window, then keeps it always-on-top with
+# adjustable opacity and click-through, controlled by global hotkeys.
+#   Ctrl+Alt+Up / Down : opacity +/- 10%
+#   Ctrl+Alt+X         : click-through on/off (mouse passes to the game)
+#   Ctrl+Alt+T         : always-on-top on/off
+#   Ctrl+Alt+H         : hide / show overlay
+#   Ctrl+Alt+Q         : quit overlay (tray Exit or the window X button also works)
+# Also tails the PoE2 log (Client.txt / KakaoClient.txt) and writes state.js
+# with the latest character level so the overlay can switch tabs by itself.
+# Optional config.txt next to this file:
+#   LogPath=D:\...\logs\Client.txt   (or the logs folder)
+#   Character=MyCharName              (ignore party members' level-ups)
+
+$ErrorActionPreference = 'Stop'
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$errFile = Join-Path $here 'launcher_error.txt'
+if (Test-Path $errFile) { Remove-Item $errFile -ErrorAction SilentlyContinue }
+trap {
+    $msg = "Varashta Guide Overlay launcher error`r`n" + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + "`r`n`r`n" + ($_ | Out-String)
+    try { Set-Content -Path $errFile -Value $msg -Encoding UTF8 } catch { }
+    try {
+        Add-Type -AssemblyName System.Windows.Forms
+        [System.Windows.Forms.MessageBox]::Show("실행기에서 오류가 발생했습니다.`r`n폴더의 launcher_error.txt 내용을 보내 주세요.`r`n`r`n" + $_.Exception.Message, 'Varashta Guide Overlay') | Out-Null
+    } catch { }
+    exit 1
+}
+$html = Join-Path $here 'overlay.html'
+$profileDir = Join-Path $env:LOCALAPPDATA 'VarashtaOverlay\edge'
+$url = ([System.Uri]$html).AbsoluteUri
+
+$edge = $null
+foreach ($p in @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
+                 "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe")) {
+    if (Test-Path $p) { $edge = $p; break }
+}
+if (-not $edge) { $edge = 'msedge.exe' }
+
+Start-Process -FilePath $edge -ArgumentList @(
+    "--app=$url", "--user-data-dir=$profileDir", '--window-size=460,900',
+    '--window-position=20,80', '--no-first-run', '--disable-background-mode',
+    '--disable-features=Translate,msEdgeStartupBoost')
+
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.IO.Compression, System.IO.Compression.FileSystem
+$refs = @('System.Windows.Forms', 'System.Drawing',
+          [System.IO.Compression.ZipArchive].Assembly.Location,
+          [System.IO.Compression.ZipFile].Assembly.Location)
+Add-Type -ReferencedAssemblies $refs -TypeDefinition @'
+using System;
+using System.Text;
+using System.Drawing;
+using System.Windows.Forms;
+using System.Runtime.InteropServices;
+using System.IO;
+using System.Diagnostics;
+using System.Text.RegularExpressions;
+using System.Net;
+using System.Threading;
+using System.IO.Compression;
+using System.Collections.Generic;
+
+public class OverlayCtl : NativeWindow, IDisposable {
+    [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h, int id, uint mod, uint vk);
+    [DllImport("user32.dll")] static extern bool UnregisterHotKey(IntPtr h, int id);
+    [DllImport("user32.dll", EntryPoint="GetWindowLongPtr")] static extern IntPtr GetWL64(IntPtr h, int i);
+    [DllImport("user32.dll", EntryPoint="SetWindowLongPtr")] static extern IntPtr SetWL64(IntPtr h, int i, IntPtr v);
+    [DllImport("user32.dll", EntryPoint="GetWindowLong")] static extern int GetWL32(IntPtr h, int i);
+    [DllImport("user32.dll", EntryPoint="SetWindowLong")] static extern int SetWL32(IntPtr h, int i, int v);
+    [DllImport("user32.dll")] static extern bool SetLayeredWindowAttributes(IntPtr h, uint key, byte alpha, uint flags);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    bool seen = false;
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    delegate bool EnumProc(IntPtr h, IntPtr l);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+
+    const int GWL_EXSTYLE = -20;
+    const long WS_EX_LAYERED = 0x80000, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80;
+    static readonly IntPtr TOPMOST = new IntPtr(-1), NOTOPMOST = new IntPtr(-2);
+    const uint SWP_FLAGS = 0x0001 | 0x0002 | 0x0010; // NOSIZE|NOMOVE|NOACTIVATE
+
+    IntPtr target = IntPtr.Zero;
+    int opacity = 90;          // percent
+    bool clickThrough = false, onTop = true, hidden = false;
+    NotifyIcon tray;
+    ToolStripMenuItem autoItem;
+    System.Windows.Forms.Timer timer;
+    string titleKey;
+    string dir;
+    string logPath = null;
+    long logPos = 0;
+    int level = 0; string charName = "", charClass = "", rawLine = "";
+    long stamp = 0;
+    long stamp2 = 0;
+    int detectWait = 0;
+    string onlyChar = null;
+    System.Windows.Forms.Timer logTimer;
+    volatile bool updating = false, pendingRestart = false;
+    volatile string pendingMsg = null;
+    int updTicks = 0;
+    string area = ""; int areaLevel = 0;
+    string note = "";
+    bool charsDirty = false;
+    string lastCmd = "";
+    System.Windows.Forms.Timer cmdTimer;
+    static readonly Regex CmdRx = new Regex(@"#cmd=(?<c>[a-z]+)(?::(?<a>[^@]*))?@(?<id>\d+)");
+    List<string[]> chars = new List<string[]>(); // name, class, level (most recent last)
+    static readonly Regex AreaRx = new Regex(@"Generating level (?<lv>\d+) area ""(?<id>[^""]+)""");
+    static readonly Regex LvRx = new Regex(@"\] : (?<name>[^\s(]+)\s*\((?<cls>[^)]+)\)[^\r\n]*?(?:(?:level|레벨)\D{0,4}?(?<lv>\d{1,3})|(?<lv2>\d{1,3})\s*레벨)", RegexOptions.IgnoreCase);
+
+    public OverlayCtl(string titleKey, string dir) {
+        this.titleKey = titleKey;
+        this.dir = dir;
+        CreateHandle(new CreateParams());
+        uint M = 0x0001 | 0x0002 | 0x4000; // ALT|CTRL|NOREPEAT
+        RegisterHotKey(Handle, 1, M, 0x26); // Up
+        RegisterHotKey(Handle, 2, M, 0x28); // Down
+        RegisterHotKey(Handle, 3, M, 0x58); // X
+        RegisterHotKey(Handle, 4, M, 0x54); // T
+        RegisterHotKey(Handle, 5, M, 0x48); // H
+        RegisterHotKey(Handle, 6, M, 0x51); // Q
+        tray = new NotifyIcon();
+        string ico = Path.Combine(dir, "icon.ico");
+        try { tray.Icon = File.Exists(ico) ? new Icon(ico, 32, 32) : SystemIcons.Information; } catch { tray.Icon = SystemIcons.Information; }
+        tray.Text = "Varashta Guide Overlay";
+        tray.Visible = true;
+        var menu = new ContextMenuStrip();
+        menu.Items.Add("로그 파일 지정...", null, (s, e) => PickLog());
+        menu.Items.Add("로그 자동 찾기로 되돌리기", null, (s, e) => ResetLog());
+        menu.Items.Add("로그 폴더 열기", null, (s, e) => OpenLogFolder());
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("지금 업데이트 확인", null, (s, e) => CheckUpdate(true));
+        autoItem = new ToolStripMenuItem("자동 업데이트", null, (s, e) => { bool on = !AutoUpdateOn(); SetCfg("AutoUpdate", on ? "1" : "0"); autoItem.Checked = on; Balloon(on ? "자동 업데이트를 켰습니다." : "자동 업데이트를 껐습니다."); });
+        autoItem.Checked = AutoUpdateOn();
+        menu.Items.Add(autoItem);
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("투명도 +10%   (Ctrl+Alt+↑)", null, (s, e) => Step(10));
+        menu.Items.Add("투명도 -10%   (Ctrl+Alt+↓)", null, (s, e) => Step(-10));
+        menu.Items.Add("클릭 통과 켜기/끄기   (Ctrl+Alt+X)", null, (s, e) => { clickThrough = !clickThrough; Apply(); });
+        menu.Items.Add("항상 위 켜기/끄기   (Ctrl+Alt+T)", null, (s, e) => { onTop = !onTop; Apply(); });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("종료   (Ctrl+Alt+Q)", null, (s, e) => Quit());
+        tray.ContextMenuStrip = menu;
+        timer = new System.Windows.Forms.Timer();
+        timer.Interval = 1500;
+        timer.Tick += (s, e) => Tick();
+        timer.Start();
+        cmdTimer = new System.Windows.Forms.Timer();
+        cmdTimer.Interval = 400;
+        cmdTimer.Tick += (s, e) => CmdTick();
+        cmdTimer.Start();
+        logTimer = new System.Windows.Forms.Timer();
+        logTimer.Interval = 1000;
+        logTimer.Tick += (s, e) => LogTick();
+        logTimer.Start();
+        WriteState();
+        LogTick();
+    }
+
+    // ---------- log handling ----------
+    string FromConfig() {
+        string found = null;
+        try {
+            string cfg = Path.Combine(dir, "config.txt");
+            if (!File.Exists(cfg)) return null;
+            foreach (string line in File.ReadAllLines(cfg)) {
+                string t = line.Trim();
+                if (t.StartsWith("LogPath=", StringComparison.OrdinalIgnoreCase)) {
+                    string v = t.Substring(8).Trim().Trim('"');
+                    if (Directory.Exists(v)) found = Newest(v);
+                    else if (File.Exists(v)) found = v;
+                }
+                if (t.StartsWith("Character=", StringComparison.OrdinalIgnoreCase)) {
+                    string cn = t.Substring(10).Trim();
+                    onlyChar = cn.Length > 0 ? cn : null;
+                }
+            }
+        } catch { }
+        return found;
+    }
+
+    static string Newest(string logsDir) {
+        string best = null; DateTime bt = DateTime.MinValue;
+        foreach (string n in new string[] { "Client.txt", "KakaoClient.txt" }) {
+            string f = Path.Combine(logsDir, n);
+            if (File.Exists(f)) { DateTime t = File.GetLastWriteTime(f); if (t > bt) { bt = t; best = f; } }
+        }
+        return best;
+    }
+
+    string Detect() {
+        string c = FromConfig(); if (c != null) return c;
+        try {
+            foreach (Process p in Process.GetProcesses()) {
+                if (!p.ProcessName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase)) continue;
+                try {
+                    string exe = p.MainModule.FileName;
+                    string f = Newest(Path.Combine(Path.GetDirectoryName(exe), "logs"));
+                    if (f != null) return f;
+                } catch { }
+            }
+        } catch { }
+        string pf86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        string pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+        var roots = new System.Collections.Generic.List<string>();
+        foreach (string b in new string[] { pf86, pf }) {
+            roots.Add(Path.Combine(b, @"Grinding Gear Games\Path of Exile 2"));
+            roots.Add(Path.Combine(b, @"Steam\steamapps\common\Path of Exile 2"));
+            roots.Add(Path.Combine(b, @"Kakao Games\Path of Exile 2"));
+            roots.Add(Path.Combine(b, @"Daum Games\Path of Exile 2"));
+            roots.Add(Path.Combine(b, @"Kakaogames\Path of Exile 2"));
+        }
+        foreach (DriveInfo d in DriveInfo.GetDrives()) {
+            if (d.DriveType != DriveType.Fixed) continue;
+            string r = d.RootDirectory.FullName;
+            roots.Add(Path.Combine(r, @"Kakao Games\Path of Exile 2"));
+            roots.Add(Path.Combine(r, @"Daum Games\Path of Exile 2"));
+            roots.Add(Path.Combine(r, @"Kakaogames\Path of Exile 2"));
+            roots.Add(Path.Combine(r, @"Games\Path of Exile 2"));
+            roots.Add(Path.Combine(r, @"Path of Exile 2"));
+            roots.Add(Path.Combine(r, @"SteamLibrary\steamapps\common\Path of Exile 2"));
+            roots.Add(Path.Combine(r, @"Program Files (x86)\Steam\steamapps\common\Path of Exile 2"));
+        }
+        foreach (string r in roots) {
+            try { string f = Newest(Path.Combine(r, "logs")); if (f != null) return f; } catch { }
+        }
+        return null;
+    }
+
+    bool Parse(string line) {
+        if (line.IndexOf("Generating level", StringComparison.Ordinal) >= 0) {
+            Match a = AreaRx.Match(line);
+            if (a.Success) { area = a.Groups["id"].Value; int.TryParse(a.Groups["lv"].Value, out areaLevel); stamp2 = DateTime.Now.Ticks; return true; }
+        }
+        Match m = LvRx.Match(line);
+        if (!m.Success) return false;
+        string v = m.Groups["lv"].Success ? m.Groups["lv"].Value : m.Groups["lv2"].Value;
+        int lv; if (!int.TryParse(v, out lv) || lv < 1 || lv > 100) return false;
+        NoteChar(m.Groups["name"].Value, m.Groups["cls"].Value, lv);
+        if (onlyChar != null && !string.Equals(onlyChar, m.Groups["name"].Value, StringComparison.OrdinalIgnoreCase)) return false;
+        level = lv; charName = m.Groups["name"].Value; charClass = m.Groups["cls"].Value;
+        rawLine = line.Length > 200 ? line.Substring(line.Length - 200) : line;
+        stamp = DateTime.Now.Ticks;
+        return true;
+    }
+
+    void ReadFrom(long start, long end) {
+        using (var fs = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
+            fs.Seek(start, SeekOrigin.Begin);
+            var buf = new byte[end - start];
+            int read = 0;
+            while (read < buf.Length) { int n = fs.Read(buf, read, buf.Length - read); if (n <= 0) break; read += n; }
+            int lastNl = Array.LastIndexOf(buf, (byte)10, read > 0 ? read - 1 : 0);
+            if (lastNl < 0) return; // wait for full line
+            string text = Encoding.UTF8.GetString(buf, 0, lastNl + 1);
+            logPos = start + lastNl + 1;
+            foreach (string ln in text.Split('\n')) Parse(ln.TrimEnd('\r'));
+        }
+    }
+
+    void LogTick() {
+        try {
+            if (logPath == null || !File.Exists(logPath)) {
+                if (detectWait-- > 0) return;
+                detectWait = 9;
+                string f = Detect();
+                if (f == null) { if (logPath != null) { logPath = null; WriteState(); } return; }
+                logPath = f;
+                long len = new FileInfo(f).Length;
+                long start = Math.Max(0, len - 8L * 1024 * 1024);
+                logPos = start;
+                ReadFrom(start, len);
+                logPos = len;
+                WriteState();
+                return;
+            }
+            long l2 = new FileInfo(logPath).Length;
+            if (l2 < logPos) logPos = 0;
+            if (l2 > logPos) {
+                int before = level; long st = stamp; long st2 = stamp2;
+                ReadFrom(logPos, l2);
+                if (level != before || stamp != st || stamp2 != st2 || charsDirty) WriteState();
+            }
+        } catch { }
+    }
+
+    static string J(string s) {
+        if (s == null) return "";
+        var sb = new StringBuilder();
+        foreach (char ch in s) {
+            if (ch == '\\' || ch == '"') { sb.Append('\\'); sb.Append(ch); }
+            else if (ch < 0x20) sb.Append(' ');
+            else if (ch == '<') sb.Append("\\u003c");
+            else sb.Append(ch);
+        }
+        return sb.ToString();
+    }
+
+    void WriteState() {
+        try {
+            string js = "window.__ovState&&window.__ovState({\"level\":" + level + ",\"name\":\"" + J(charName) + "\",\"cls\":\"" + J(charClass) +
+                "\",\"t\":" + (stamp % 100000000) + ",\"log\":\"" + J(logPath) + "\",\"raw\":\"" + J(rawLine) + "\",\"area\":\"" + J(area) + "\",\"alvl\":" + areaLevel + ",\"live\":1,\"note\":\"" + J(note) + "\",\"only\":\"" + J(onlyChar) + "\",\"chars\":" + CharsJson() + ",\"cfgchar\":" + (ReadKey(CfgPath, "Character") != null ? 1 : 0) + "});";
+            charsDirty = false;
+            File.WriteAllText(Path.Combine(dir, "state.js"), js, new UTF8Encoding(false));
+        } catch { }
+    }
+
+    IntPtr GetEx(IntPtr h) { return IntPtr.Size == 8 ? GetWL64(h, GWL_EXSTYLE) : new IntPtr(GetWL32(h, GWL_EXSTYLE)); }
+    void SetEx(IntPtr h, long v) { if (IntPtr.Size == 8) SetWL64(h, GWL_EXSTYLE, new IntPtr(v)); else SetWL32(h, GWL_EXSTYLE, (int)v); }
+
+    IntPtr Find() {
+        IntPtr found = IntPtr.Zero;
+        EnumWindows((h, l) => {
+            if (!IsWindowVisible(h)) return true;
+            var sb = new StringBuilder(512);
+            GetWindowText(h, sb, 512);
+            if (sb.ToString().Contains(titleKey)) { found = h; return false; }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+
+    void Tick() {
+        if (pendingMsg != null) { string pm = pendingMsg; pendingMsg = null; Balloon(pm); }
+        if (pendingRestart) { pendingRestart = false; Restart(); return; }
+        updTicks++;
+        if (updTicks == 4 || updTicks % 7200 == 0) CheckUpdate(false); // ~6 s after start, then every 3 h
+        if (seen && (target == IntPtr.Zero || !IsWindow(target))) { target = IntPtr.Zero; Quit(); return; }
+        if (target == IntPtr.Zero || !IsWindow(target)) {
+            var h = Find();
+            if (h == IntPtr.Zero) return;
+            target = h; seen = true;
+            Apply();
+            tray.ShowBalloonTip(2500, "Varashta Guide Overlay", "Ctrl+Alt+Up/Down opacity, Ctrl+Alt+X click-through", ToolTipIcon.Info);
+            return;
+        }
+        if (onTop && !hidden) SetWindowPos(target, TOPMOST, 0, 0, 0, 0, SWP_FLAGS);
+    }
+
+    void Step(int d) { opacity = Math.Max(20, Math.Min(100, opacity + d)); Apply(); }
+
+    void Apply() {
+        if (target == IntPtr.Zero) return;
+        long ex = GetEx(target).ToInt64() | WS_EX_LAYERED;
+        if (clickThrough) ex |= WS_EX_TRANSPARENT; else ex &= ~WS_EX_TRANSPARENT;
+        SetEx(target, ex);
+        SetLayeredWindowAttributes(target, 0, (byte)(opacity * 255 / 100), 0x2);
+        SetWindowPos(target, onTop ? TOPMOST : NOTOPMOST, 0, 0, 0, 0, SWP_FLAGS);
+        tray.Text = "Varashta Guide Overlay " + opacity + "%" + (clickThrough ? " [click-through]" : "") + (onTop ? "" : " [not on top]");
+    }
+
+    void Quit() {
+        if (target != IntPtr.Zero && IsWindow(target)) {
+            long ex = GetEx(target).ToInt64() & ~WS_EX_TRANSPARENT;
+            SetEx(target, ex);
+            SetLayeredWindowAttributes(target, 0, 255, 0x2);
+            SetWindowPos(target, NOTOPMOST, 0, 0, 0, 0, SWP_FLAGS);
+            ShowWindow(target, 5);
+            PostMessage(target, 0x0010, IntPtr.Zero, IntPtr.Zero);
+        }
+        Dispose();
+        Application.Exit();
+    }
+
+    // ---------- settings ----------
+    string CfgPath { get { return Path.Combine(dir, "config.txt"); } }
+
+    string ReadKey(string file, string key) {
+        try {
+            if (!File.Exists(file)) return null;
+            string val = null;
+            foreach (string line in File.ReadAllLines(file)) {
+                string t = line.Trim();
+                if (t.StartsWith(key + "=", StringComparison.OrdinalIgnoreCase)) val = t.Substring(key.Length + 1).Trim().Trim('"');
+            }
+            return val;
+        } catch { return null; }
+    }
+
+    void SetCfg(string key, string val) {
+        try {
+            var lines = new List<string>();
+            if (File.Exists(CfgPath)) lines.AddRange(File.ReadAllLines(CfgPath));
+            bool done = false;
+            for (int i = 0; i < lines.Count; i++) {
+                if (lines[i].Trim().StartsWith(key + "=", StringComparison.OrdinalIgnoreCase)) {
+                    if (!done) { lines[i] = key + "=" + val; done = true; } else { lines.RemoveAt(i); i--; }
+                }
+            }
+            if (!done) lines.Add(key + "=" + val);
+            File.WriteAllLines(CfgPath, lines.ToArray(), new UTF8Encoding(true));
+        } catch (Exception ex) { Balloon("config.txt 저장 실패: " + ex.Message); }
+    }
+
+    bool AutoUpdateOn() { string v = ReadKey(CfgPath, "AutoUpdate"); return v != "0"; }
+
+    void Balloon(string text) {
+        try { tray.ShowBalloonTip(4000, "Varashta Guide Overlay", text, ToolTipIcon.Info); } catch { }
+        note = DateTime.Now.ToString("HH:mm") + " " + text.Replace("\n", " ");
+        WriteState();
+    }
+
+    // commands from the overlay page: it appends "#cmd=<name>@<id>" to its title for a moment
+    void CmdTick() {
+        if (target == IntPtr.Zero || !IsWindow(target)) return;
+        var sb = new StringBuilder(512);
+        GetWindowText(target, sb, 512);
+        Match m = CmdRx.Match(sb.ToString());
+        if (!m.Success) return;
+        string id = m.Groups["id"].Value;
+        if (id == lastCmd) return;
+        lastCmd = id;
+        switch (m.Groups["c"].Value) {
+            case "picklog": PickLog(); break;
+            case "autolog": ResetLog(); break;
+            case "openlog": OpenLogFolder(); break;
+            case "update": CheckUpdate(true); break;
+            case "char": {
+                string n = m.Groups["a"].Success ? Uri.UnescapeDataString(m.Groups["a"].Value).Trim() : "";
+                SetCfg("Character", n);
+                ReconnectLog();
+                Balloon(n.Length > 0 ? "내 캐릭터: " + n : "모든 캐릭터의 레벨을 따라갑니다.");
+                break;
+            }
+        }
+    }
+
+    void NoteChar(string n, string c, int lv) {
+        int at = chars.FindIndex(x => string.Equals(x[0], n, StringComparison.OrdinalIgnoreCase));
+        if (at >= 0) chars.RemoveAt(at);
+        chars.Add(new string[] { n, c, lv.ToString() });
+        if (chars.Count > 6) chars.RemoveAt(0);
+        charsDirty = true;
+    }
+
+    string CharsJson() {
+        var sb = new StringBuilder("[");
+        for (int i = chars.Count - 1; i >= 0; i--) {
+            if (sb.Length > 1) sb.Append(',');
+            sb.Append("{\"n\":\"" + J(chars[i][0]) + "\",\"c\":\"" + J(chars[i][1]) + "\",\"l\":" + chars[i][2] + "}");
+        }
+        return sb.Append(']').ToString();
+    }
+
+    void OpenLogFolder() {
+        try {
+            if (logPath != null) Process.Start("explorer.exe", "/select,\"" + logPath + "\"");
+            else Balloon("아직 연결된 로그 파일이 없습니다.");
+        } catch { }
+    }
+
+    class Owner : IWin32Window { public IntPtr Handle { get; set; } }
+
+    // ---------- log file picker ----------
+    void PickLog() {
+        using (var d = new OpenFileDialog()) {
+            d.Title = "POE2 로그 파일 선택 (게임 폴더\\logs\\Client.txt 또는 KakaoClient.txt)";
+            d.Filter = "POE2 로그 (Client.txt, KakaoClient.txt)|Client.txt;KakaoClient.txt|텍스트 파일 (*.txt)|*.txt";
+            try { if (logPath != null) d.InitialDirectory = Path.GetDirectoryName(logPath); } catch { }
+            DialogResult r;
+            if (target != IntPtr.Zero && IsWindow(target)) {
+                bool wasClick = clickThrough;
+                if (wasClick) { clickThrough = false; Apply(); }
+                r = d.ShowDialog(new Owner { Handle = target });
+                if (wasClick) { clickThrough = true; Apply(); }
+            } else r = d.ShowDialog();
+            if (r != DialogResult.OK) { note = DateTime.Now.ToString("HH:mm") + " 로그 파일 선택을 취소했습니다."; WriteState(); return; }
+            SetCfg("LogPath", d.FileName);
+            ReconnectLog();
+            Balloon("로그 파일을 지정했습니다:\n" + d.FileName);
+        }
+    }
+
+    void ResetLog() {
+        SetCfg("LogPath", "");
+        ReconnectLog();
+        Balloon(logPath != null ? "자동으로 찾은 로그:\n" + logPath : "로그 파일을 자동으로 찾지 못했습니다. [로그 파일 지정]을 이용해 주세요.");
+    }
+
+    void ReconnectLog() {
+        logPath = null; logPos = 0; detectWait = 0;
+        level = 0; charName = ""; charClass = ""; rawLine = ""; area = ""; areaLevel = 0; onlyChar = null; chars.Clear();
+        LogTick();
+        if (logPath == null) WriteState();
+    }
+
+    // ---------- GitHub auto update ----------
+    // update.txt (shipped with the files):  Repo=owner/name   Branch=main
+    // config.txt (personal) may override with UpdateRepo= / UpdateBranch= and turn it off with AutoUpdate=0
+    static readonly string[] Keep = { "config.txt", "state.js", "update_sha.txt", "launcher_error.txt" };
+
+    void CheckUpdate(bool manual) {
+        if (!manual && !AutoUpdateOn()) return;
+        string upd = Path.Combine(dir, "update.txt");
+        string repo = ReadKey(CfgPath, "UpdateRepo"); if (string.IsNullOrEmpty(repo)) repo = ReadKey(upd, "Repo");
+        string branch = ReadKey(CfgPath, "UpdateBranch"); if (string.IsNullOrEmpty(branch)) branch = ReadKey(upd, "Branch");
+        if (string.IsNullOrEmpty(branch)) branch = "main";
+        if (string.IsNullOrEmpty(repo) || repo.Contains("YOUR-ID")) {
+            if (manual) Balloon("update.txt 에 GitHub 저장소(Repo=아이디/저장소이름)를 먼저 적어 주세요.");
+            return;
+        }
+        repo = repo.Trim().Trim('/');
+        if (repo.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase)) repo = repo.Substring(19).Trim('/');
+        if (repo.EndsWith(".git")) repo = repo.Substring(0, repo.Length - 4);
+        if (updating) return;
+        updating = true;
+        if (manual) Balloon("업데이트를 확인하는 중입니다...");
+        string r = repo, b = branch;
+        ThreadPool.QueueUserWorkItem(_ => {
+            try { DoUpdate(r, b, manual); }
+            catch (Exception ex) { if (manual) pendingMsg = "업데이트 확인 실패: " + ex.Message; }
+            finally { updating = false; }
+        });
+    }
+
+    void DoUpdate(string repo, string branch, bool manual) {
+        ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
+        string sha;
+        using (var wc = new WebClient()) {
+            wc.Headers["User-Agent"] = "VarashtaGuideOverlay";
+            wc.Encoding = Encoding.UTF8;
+            string j = wc.DownloadString("https://api.github.com/repos/" + repo + "/commits/" + Uri.EscapeDataString(branch));
+            Match m = Regex.Match(j, "\"sha\"\\s*:\\s*\"([0-9a-f]{40})\"");
+            if (!m.Success) throw new Exception("저장소 정보를 읽지 못했습니다.");
+            sha = m.Groups[1].Value;
+        }
+        string shaFile = Path.Combine(dir, "update_sha.txt");
+        string last = File.Exists(shaFile) ? File.ReadAllText(shaFile).Trim() : "";
+        if (last == sha) { if (manual) pendingMsg = "이미 최신 버전입니다."; return; }
+
+        string tmp = Path.Combine(Path.GetTempPath(), "VarashtaUpd_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tmp);
+        try {
+            string zip = Path.Combine(tmp, "u.zip");
+            using (var wc = new WebClient()) {
+                wc.Headers["User-Agent"] = "VarashtaGuideOverlay";
+                wc.DownloadFile("https://api.github.com/repos/" + repo + "/zipball/" + sha, zip);
+            }
+            string ex = Path.Combine(tmp, "x");
+            ZipFile.ExtractToDirectory(zip, ex);
+            string[] hits = Directory.GetFiles(ex, "overlay.html", SearchOption.AllDirectories);
+            if (hits.Length == 0) throw new Exception("저장소에서 overlay.html 을 찾지 못했습니다.");
+            string src = Path.GetDirectoryName(hits[0]);
+            var changed = new List<string>();
+            foreach (string f in Directory.GetFiles(src, "*", SearchOption.AllDirectories)) {
+                string rel = f.Substring(src.Length).TrimStart('\\');
+                if (rel.StartsWith(".git", StringComparison.OrdinalIgnoreCase)) continue;
+                if (Array.IndexOf(Keep, rel.ToLowerInvariant()) >= 0) continue;
+                string dst = Path.Combine(dir, rel);
+                byte[] nb = File.ReadAllBytes(f);
+                if (File.Exists(dst)) {
+                    byte[] ob = File.ReadAllBytes(dst);
+                    if (ob.Length == nb.Length && Same(ob, nb)) continue;
+                }
+                Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                try { File.WriteAllBytes(dst, nb); }
+                catch {
+                    string old = dst + ".old";
+                    try { if (File.Exists(old)) File.Delete(old); } catch { }
+                    File.Move(dst, old);
+                    File.WriteAllBytes(dst, nb);
+                }
+                changed.Add(rel);
+            }
+            File.WriteAllText(shaFile, sha);
+            if (changed.Count == 0) { if (manual) pendingMsg = "이미 최신 버전입니다."; return; }
+            pendingMsg = "업데이트를 적용했습니다 (" + changed.Count + "개 파일). 잠시 후 다시 시작합니다.";
+            pendingRestart = true;
+        } finally {
+            try { Directory.Delete(tmp, true); } catch { }
+        }
+    }
+
+    static bool Same(byte[] a, byte[] b) {
+        for (int i = 0; i < a.Length; i++) if (a[i] != b[i]) return false;
+        return true;
+    }
+
+    void Restart() {
+        try {
+            string ps1 = Path.Combine(dir, "overlay.ps1").Replace("'", "''");
+            var psi = new ProcessStartInfo("powershell.exe",
+                "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command \"Start-Sleep -Seconds 3; & '" + ps1 + "'\"");
+            psi.UseShellExecute = false; psi.CreateNoWindow = true;
+            Process.Start(psi);
+        } catch { }
+        Quit();
+    }
+
+    protected override void WndProc(ref Message m) {
+        if (m.Msg == 0x0312) {
+            switch (m.WParam.ToInt32()) {
+                case 1: Step(10); break;
+                case 2: Step(-10); break;
+                case 3: clickThrough = !clickThrough; Apply(); break;
+                case 4: onTop = !onTop; Apply(); break;
+                case 5: if (target != IntPtr.Zero) { hidden = !hidden; ShowWindow(target, hidden ? 0 : 5); if (!hidden) Apply(); } break;
+                case 6: Quit(); break;
+            }
+        }
+        base.WndProc(ref m);
+    }
+
+    public void Dispose() {
+        for (int i = 1; i <= 6; i++) UnregisterHotKey(Handle, i);
+        if (timer != null) timer.Stop();
+        if (logTimer != null) logTimer.Stop();
+        if (cmdTimer != null) cmdTimer.Stop();
+        if (tray != null) { tray.Visible = false; tray.Dispose(); }
+        DestroyHandle();
+    }
+}
+'@
+
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$ctl = New-Object OverlayCtl -ArgumentList 'Varashta Guide Overlay', $here
+[System.Windows.Forms.Application]::Run()

@@ -1,0 +1,3 @@
+﻿# 자동 업데이트를 받을 GitHub 저장소 (https://github.com/Dum-ble-dore/varashta-guide-overlay)
+Repo=Dum-ble-dore/varashta-guide-overlay
+Branch=main
