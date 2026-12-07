@@ -94,6 +94,11 @@ public class OverlayCtl : NativeWindow, IDisposable {
     [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
     [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
+    // Edge is per-monitor DPI aware but this process is not: window rects come back scaled
+    // unless this thread temporarily switches to per-monitor-v2 awareness.
+    static IntPtr DpiOn() { try { return SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { return IntPtr.Zero; } }
+    static void DpiOff(IntPtr old) { if (old != IntPtr.Zero) { try { SetThreadDpiAwarenessContext(old); } catch { } } }
     static readonly IntPtr TOPMOST = new IntPtr(-1), NOTOPMOST = new IntPtr(-2);
     // frameless: hide the Edge title bar with a window region; move/resize driven from the page
     bool frameless = true; string frameKey = ""; int dragMode = 0; PT dragPt; RECT dragWin;
@@ -590,33 +595,34 @@ public class OverlayCtl : NativeWindow, IDisposable {
     }
 
     [DllImport("user32.dll")] static extern int GetWindowRgnBox(IntPtr h, out RECT r);
-    void ApplyFrame() {
+    void ApplyFrame() { IntPtr dc = DpiOn(); try { ApplyFrameCore(); } finally { DpiOff(dc); } }
+    bool rgnCleared = false;
+    void ApplyFrameCore() {
         if (target == IntPtr.Zero || !IsWindow(target)) return;
-        if (frameless && frameKey != "") { RECT rb; if (GetWindowRgnBox(target, out rb) == 0) frameKey = ""; } // region was reset by Edge
-        RECT wr, cr; if (!GetWindowRect(target, out wr) || !GetClientRect(target, out cr)) return;
-        string key = frameless + ":" + (wr.R - wr.L) + "x" + (wr.B - wr.T) + ":" + cr.R + "x" + cr.B;
-        if (key == frameKey) return;
-        frameKey = key;
-        if (!frameless) { SetWindowRgn(target, IntPtr.Zero, true); return; }
-        PT o = new PT(); ClientToScreen(target, ref o);
-        int left = o.X - wr.L, top = o.Y - wr.T, cut = top;
-        int dpi = 96; try { dpi = (int)GetDpiForWindow(target); if (dpi <= 0) dpi = 96; } catch { }
-        int over; string cc = ReadKey(CfgPath, "CaptionCut");
-        if (cc != null && int.TryParse(cc, out over)) cut = top + over * dpi / 96;
-        else if (top < 8 * dpi / 96) cut = top + 32 * dpi / 96;   // title bar drawn inside the client area
-        SetWindowRgn(target, CreateRectRgn(left, cut, left + cr.R, top + cr.B), true);
+        if (!rgnCleared) { rgnCleared = true; SetWindowRgn(target, IntPtr.Zero, true); }
+        // hide the title bar by removing the caption/size-frame styles (DPI independent)
+        const long CAP = 0x00C00000L, THICK = 0x00040000L;
+        long st = (IntPtr.Size == 8 ? GetWL64(target, -16).ToInt64() : GetWL32(target, -16)) & 0xFFFFFFFFL;
+        long want = frameless ? (st & ~(CAP | THICK)) : (st | CAP | THICK);
+        if (want == st) return;
+        if (IntPtr.Size == 8) SetWL64(target, -16, new IntPtr(want)); else SetWL32(target, -16, unchecked((int)want));
+        SetWindowPos(target, IntPtr.Zero, 0, 0, 0, 0, 0x0020 | 0x0001 | 0x0002 | 0x0004 | 0x0010); // FRAMECHANGED
     }
 
     void StartDrag(int mode) {
         if (target == IntPtr.Zero || (GetAsyncKeyState(0x01) & 0x8000) == 0) return;
-        GetCursorPos(out dragPt); GetWindowRect(target, out dragWin); dragMode = mode; dragTimer.Start();
+        IntPtr dc = DpiOn();
+        try { GetCursorPos(out dragPt); GetWindowRect(target, out dragWin); } finally { DpiOff(dc); }
+        dragMode = mode; dragTimer.Start();
     }
 
     void DragTick() {
         if (dragMode == 0 || target == IntPtr.Zero || (GetAsyncKeyState(0x01) & 0x8000) == 0) { dragMode = 0; dragTimer.Stop(); ApplyFrame(); return; }
+        IntPtr dc = DpiOn(); try {
         PT c; GetCursorPos(out c); int dx = c.X - dragPt.X, dy = c.Y - dragPt.Y;
         if (dragMode == 1) SetWindowPos(target, IntPtr.Zero, dragWin.L + dx, dragWin.T + dy, 0, 0, 0x0001 | 0x0004 | 0x0010);
         else SetWindowPos(target, IntPtr.Zero, 0, 0, Math.Max(320, dragWin.R - dragWin.L + dx), Math.Max(300, dragWin.B - dragWin.T + dy), 0x0002 | 0x0004 | 0x0010);
+        } finally { DpiOff(dc); }
     }
 
     void PeekTick() {

@@ -3432,7 +3432,7 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
 <circle cx="-2213" cy="-15208" r="34" fill="#2a251e" stroke="#5a4e3c" stroke-width="10"/>
 </svg></div></details>
 </section>
-<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.2.5</span></div>
+<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.2.6</span></div>
 </main>
 <div id="updbar" hidden><div class="ub-t"><b id="ub-h">업데이트</b><span id="ub-m"></span></div><div class="ub-p"><i id="ub-bar"></i></div><div class="ub-b"><button id="ub-now">지금 재시작</button><button id="ub-later">나중에</button><button id="ub-close">닫기</button></div></div>
 <div id="wgrip" title="끌어서 창 크기 조절"></div>
@@ -3531,7 +3531,7 @@ function winRender(s){if(s.op==null)return; document.getElementById('w-op').text
  if(s.hkfail)warn+='등록 실패한 단축키: '+s.hkfail+' (다른 프로그램이 사용 중) · 위 버튼이나 트레이 메뉴를 쓰세요. ';
  if(s.gameadmin&&!s.admin)warn+='게임이 관리자 권한으로 실행 중입니다. 단축키가 안 들으면 트레이 메뉴 [관리자 권한으로 다시 실행]을 누르세요.';
  document.body.classList.toggle('peek',!!s.peek);
- var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.2.5 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.2.5'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
+ var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.2.6 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.2.6'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
  var pk=s.peekkey||'';
  if(warn){k.textContent=warn;k.classList.add('warn')}
  else if(s.ct&&pk){k.textContent=s.peek?'조작 가능 ('+pk+' 누르는 중) · 손을 떼면 다시 클릭 통과':'클릭 통과 중 · '+pk+' 키를 누르고 있는 동안 오버레이를 조작할 수 있습니다';k.classList.remove('warn')}
