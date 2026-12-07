@@ -85,7 +85,19 @@ public class OverlayCtl : NativeWindow, IDisposable {
 
     const int GWL_EXSTYLE = -20;
     const long WS_EX_LAYERED = 0x80000, WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80;
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int L, T, R, B; }
+    [StructLayout(LayoutKind.Sequential)] public struct PT { public int X, Y; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref PT p);
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out PT p);
+    [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
     static readonly IntPtr TOPMOST = new IntPtr(-1), NOTOPMOST = new IntPtr(-2);
+    // frameless: hide the Edge title bar with a window region; move/resize driven from the page
+    bool frameless = true; string frameKey = ""; int dragMode = 0; PT dragPt; RECT dragWin;
+    System.Windows.Forms.Timer dragTimer;
     const uint SWP_FLAGS = 0x0001 | 0x0002 | 0x0010; // NOSIZE|NOMOVE|NOACTIVATE
 
     IntPtr target = IntPtr.Zero;
@@ -163,6 +175,9 @@ public class OverlayCtl : NativeWindow, IDisposable {
         menu.Items.Add("클릭 통과 켜기/끄기   (Ctrl+Alt+X)", null, (s, e) => { clickThrough = !clickThrough; Apply(); });
         menu.Items.Add("항상 위 켜기/끄기   (Ctrl+Alt+T)", null, (s, e) => { onTop = !onTop; Apply(); });
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("창 제목 표시줄 숨기기/보이기", null, (s, e) => { frameless = !frameless; SetCfg("Frameless", frameless ? "1" : "0"); frameKey = ""; ApplyFrame(); });
+        menu.Items.Add("창 위치 초기화", null, (s, e) => { if (target != IntPtr.Zero) SetWindowPos(target, IntPtr.Zero, 80, 80, 0, 0, 0x0001 | 0x0004 | 0x0010); });
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("관리자 권한으로 다시 실행", null, (s, e) => RestartAsAdmin());
         menu.Items.Add("종료   (Ctrl+Alt+Q)", null, (s, e) => Quit());
         tray.ContextMenuStrip = menu;
@@ -171,12 +186,16 @@ public class OverlayCtl : NativeWindow, IDisposable {
         timer.Tick += (s, e) => Tick();
         timer.Start();
         LoadPeekKey();
+        frameless = ReadKey(CfgPath, "Frameless") != "0";
+        dragTimer = new System.Windows.Forms.Timer();
+        dragTimer.Interval = 15;
+        dragTimer.Tick += (s, e) => DragTick();
         peekTimer = new System.Windows.Forms.Timer();
         peekTimer.Interval = 60;
         peekTimer.Tick += (s, e) => PeekTick();
         peekTimer.Start();
         cmdTimer = new System.Windows.Forms.Timer();
-        cmdTimer.Interval = 400;
+        cmdTimer.Interval = 120;
         cmdTimer.Tick += (s, e) => CmdTick();
         cmdTimer.Start();
         logTimer = new System.Windows.Forms.Timer();
@@ -455,6 +474,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
 
     void Quit() {
         if (target != IntPtr.Zero && IsWindow(target)) {
+            try { SetWindowRgn(target, IntPtr.Zero, false); } catch { }
             long ex = GetEx(target).ToInt64() & ~WS_EX_TRANSPARENT;
             SetEx(target, ex);
             SetLayeredWindowAttributes(target, 0, 255, 0x2);
@@ -527,6 +547,10 @@ public class OverlayCtl : NativeWindow, IDisposable {
             case "top": onTop = !onTop; Apply(); break;
             case "ct": clickThrough = !clickThrough; Apply(); break;
             case "admin": RestartAsAdmin(); break;
+            case "drag": StartDrag(1); break;
+            case "resize": StartDrag(2); break;
+            case "min": if (target != IntPtr.Zero) ShowWindow(target, 6); break;
+            case "quit": Quit(); break;
             case "char": {
                 string n = m.Groups["a"].Success ? Uri.UnescapeDataString(m.Groups["a"].Value).Trim() : "";
                 SetCfg("Character", n);
@@ -565,7 +589,38 @@ public class OverlayCtl : NativeWindow, IDisposable {
         }
     }
 
+    [DllImport("user32.dll")] static extern int GetWindowRgnBox(IntPtr h, out RECT r);
+    void ApplyFrame() {
+        if (target == IntPtr.Zero || !IsWindow(target)) return;
+        if (frameless && frameKey != "") { RECT rb; if (GetWindowRgnBox(target, out rb) == 0) frameKey = ""; } // region was reset by Edge
+        RECT wr, cr; if (!GetWindowRect(target, out wr) || !GetClientRect(target, out cr)) return;
+        string key = frameless + ":" + (wr.R - wr.L) + "x" + (wr.B - wr.T) + ":" + cr.R + "x" + cr.B;
+        if (key == frameKey) return;
+        frameKey = key;
+        if (!frameless) { SetWindowRgn(target, IntPtr.Zero, true); return; }
+        PT o = new PT(); ClientToScreen(target, ref o);
+        int left = o.X - wr.L, top = o.Y - wr.T, cut = top;
+        int dpi = 96; try { dpi = (int)GetDpiForWindow(target); if (dpi <= 0) dpi = 96; } catch { }
+        int over; string cc = ReadKey(CfgPath, "CaptionCut");
+        if (cc != null && int.TryParse(cc, out over)) cut = top + over * dpi / 96;
+        else if (top < 8 * dpi / 96) cut = top + 32 * dpi / 96;   // title bar drawn inside the client area
+        SetWindowRgn(target, CreateRectRgn(left, cut, left + cr.R, top + cr.B), true);
+    }
+
+    void StartDrag(int mode) {
+        if (target == IntPtr.Zero || (GetAsyncKeyState(0x01) & 0x8000) == 0) return;
+        GetCursorPos(out dragPt); GetWindowRect(target, out dragWin); dragMode = mode; dragTimer.Start();
+    }
+
+    void DragTick() {
+        if (dragMode == 0 || target == IntPtr.Zero || (GetAsyncKeyState(0x01) & 0x8000) == 0) { dragMode = 0; dragTimer.Stop(); ApplyFrame(); return; }
+        PT c; GetCursorPos(out c); int dx = c.X - dragPt.X, dy = c.Y - dragPt.Y;
+        if (dragMode == 1) SetWindowPos(target, IntPtr.Zero, dragWin.L + dx, dragWin.T + dy, 0, 0, 0x0001 | 0x0004 | 0x0010);
+        else SetWindowPos(target, IntPtr.Zero, 0, 0, Math.Max(320, dragWin.R - dragWin.L + dx), Math.Max(300, dragWin.B - dragWin.T + dy), 0x0002 | 0x0004 | 0x0010);
+    }
+
     void PeekTick() {
+        ApplyFrame();
         bool want = false;
         if (clickThrough && peekVk != 0 && target != IntPtr.Zero && !hidden)
             want = (GetAsyncKeyState(peekVk) & 0x8000) != 0;
