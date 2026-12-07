@@ -1,4 +1,4 @@
-﻿# Varashta Guide Overlay launcher (Windows 10/11, no install needed)
+﻿# Gobal POE2 Act Guide Overlay launcher (Windows 10/11, no install needed)
 # Opens overlay.html in an Edge app window, then keeps it always-on-top with
 # adjustable opacity and click-through, controlled by global hotkeys.
 #   Ctrl+Alt+Up / Down : opacity +/- 10%
@@ -17,11 +17,11 @@ $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $errFile = Join-Path $here 'launcher_error.txt'
 if (Test-Path $errFile) { Remove-Item $errFile -ErrorAction SilentlyContinue }
 trap {
-    $msg = "Varashta Guide Overlay launcher error`r`n" + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + "`r`n`r`n" + ($_ | Out-String)
+    $msg = "Gobal POE2 Act Guide Overlay launcher error`r`n" + (Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + "`r`n`r`n" + ($_ | Out-String)
     try { Set-Content -Path $errFile -Value $msg -Encoding UTF8 } catch { }
     try {
         Add-Type -AssemblyName System.Windows.Forms
-        [System.Windows.Forms.MessageBox]::Show("실행기에서 오류가 발생했습니다.`r`n폴더의 launcher_error.txt 내용을 보내 주세요.`r`n`r`n" + $_.Exception.Message, 'Varashta Guide Overlay') | Out-Null
+        [System.Windows.Forms.MessageBox]::Show("실행기에서 오류가 발생했습니다.`r`n폴더의 launcher_error.txt 내용을 보내 주세요.`r`n`r`n" + $_.Exception.Message, 'Gobal POE2 Act Guide Overlay') | Out-Null
     } catch { }
     exit 1
 }
@@ -36,7 +36,7 @@ try {
 } catch { }
 
 $html = Join-Path $here 'overlay.html'
-$profileDir = Join-Path $env:LOCALAPPDATA 'VarashtaOverlay\edge'
+$profileDir = Join-Path $env:LOCALAPPDATA 'GobalPOE2ActOverlay\edge'
 $url = ([System.Uri]$html).AbsoluteUri + '?v=' + (Get-Item $html).LastWriteTimeUtc.Ticks
 
 $edge = $null
@@ -106,8 +106,13 @@ public class OverlayCtl : NativeWindow, IDisposable {
     System.Windows.Forms.Timer logTimer;
     volatile bool updating = false, pendingRestart = false;
     volatile string pendingMsg = null;
+    // update UI state shown on the page: "" | check | down | apply | ready | err
+    volatile string updPhase = "", updMsg = "", updNew = "";
+    volatile bool stateDirty = false, updHold = false;
+    long updDeadline = 0; const int UpdDelaySec = 30;
+    void UpdSet(string phase, string msg) { updPhase = phase; updMsg = msg ?? ""; stateDirty = true; }
     int updTicks = 0;
-    string area = ""; int areaLevel = 0;
+    string area = ""; int areaLevel = 0; string scene = "";
     string note = "";
     string hkFail = "";
     string verText = "?";
@@ -119,6 +124,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     System.Windows.Forms.Timer cmdTimer;
     static readonly Regex CmdRx = new Regex(@"#cmd=(?<c>[a-z]+)(?::(?<a>[^@]*))?@(?<id>\d+)");
     List<string[]> chars = new List<string[]>(); // name, class, level (most recent last)
+    static readonly Regex SceneRx = new Regex(@"\[SCENE\] Set Source \[(?<n>[^\]]+)\]");
     static readonly Regex AreaRx = new Regex(@"Generating level (?<lv>\d+) area ""(?<id>[^""]+)""");
     static readonly Regex LvRx = new Regex(@"\] : (?<name>[^\s(]+)\s*\((?<cls>[^)]+)\)[^\r\n]*?(?:(?:level|레벨)\D{0,4}?(?<lv>\d{1,3})|(?<lv2>\d{1,3})\s*레벨)", RegexOptions.IgnoreCase);
 
@@ -138,7 +144,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         try { tray.Icon = File.Exists(ico) ? new Icon(ico, 32, 32) : SystemIcons.Information; } catch { tray.Icon = SystemIcons.Information; }
         Version myV = ReadVersion(Path.Combine(dir, "version.txt"));
         verText = myV != null ? myV.ToString() : "?";
-        tray.Text = "Varashta Guide Overlay v" + verText;
+        tray.Text = "Gobal POE2 Act Guide Overlay v" + verText;
         tray.Visible = true;
         var menu = new ContextMenuStrip();
         menu.Items.Add("초기 설정 다시 하기 (캐릭터 · 리그 · 로그)...", null, (s, e) => { if (SetupForm.Run(dir, true)) ReconnectLog(); });
@@ -304,6 +310,13 @@ public class OverlayCtl : NativeWindow, IDisposable {
     }
 
     bool Parse(string line) {
+        if (line.IndexOf("[SCENE]", StringComparison.Ordinal) >= 0) {
+            Match sc = SceneRx.Match(line);
+            if (sc.Success) {
+                string n = sc.Groups["n"].Value.Trim();
+                if (n.Length > 0 && n != "(null)" && n != "(unknown)") { scene = n; stamp2 = DateTime.Now.Ticks; return true; }
+            }
+        }
         if (line.IndexOf("Generating level", StringComparison.Ordinal) >= 0) {
             Match a = AreaRx.Match(line);
             if (a.Success) { area = a.Groups["id"].Value; int.TryParse(a.Groups["lv"].Value, out areaLevel); stamp2 = DateTime.Now.Ticks; return true; }
@@ -372,11 +385,17 @@ public class OverlayCtl : NativeWindow, IDisposable {
         return sb.ToString();
     }
 
+    int UpdLeft() {
+        if (updPhase != "ready" || updHold || updDeadline == 0) return -1;
+        long d = (updDeadline - DateTime.Now.Ticks) / TimeSpan.TicksPerSecond;
+        return d < 0 ? 0 : (int)d;
+    }
+
     void WriteState() {
         try {
             string js = "window.__ovState&&window.__ovState({\"level\":" + level + ",\"name\":\"" + J(charName) + "\",\"cls\":\"" + J(charClass) +
-                "\",\"t\":" + (stamp % 100000000) + ",\"log\":\"" + J(logPath) + "\",\"raw\":\"" + J(rawLine) + "\",\"area\":\"" + J(area) + "\",\"alvl\":" + areaLevel + ",\"live\":1,\"note\":\"" + J(note) + "\",\"only\":\"" + J(onlyChar) + "\",\"chars\":" + CharsJson() + ",\"cfgchar\":" + (ReadKey(CfgPath, "Character") != null ? 1 : 0) + ",\"league\":\"" + J(ReadKey(CfgPath, "League")) + "\",\"op\":" + opacity + ",\"top\":" + (onTop ? 1 : 0) + ",\"ct\":" + (clickThrough ? 1 : 0) +
-                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\"});";
+                "\",\"t\":" + (stamp % 100000000) + ",\"log\":\"" + J(logPath) + "\",\"raw\":\"" + J(rawLine) + "\",\"area\":\"" + J(area) + "\",\"scene\":\"" + J(scene) + "\",\"alvl\":" + areaLevel + ",\"live\":1,\"note\":\"" + J(note) + "\",\"only\":\"" + J(onlyChar) + "\",\"chars\":" + CharsJson() + ",\"cfgchar\":" + (ReadKey(CfgPath, "Character") != null ? 1 : 0) + ",\"league\":\"" + J(ReadKey(CfgPath, "League")) + "\",\"op\":" + opacity + ",\"top\":" + (onTop ? 1 : 0) + ",\"ct\":" + (clickThrough ? 1 : 0) +
+                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"upd\":\"" + J(updPhase) + "\",\"updmsg\":\"" + J(updMsg) + "\",\"updnew\":\"" + J(updNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (updHold ? 1 : 0) + "});";
             charsDirty = false;
             File.WriteAllText(Path.Combine(dir, "state.js"), js, new UTF8Encoding(false));
         } catch { }
@@ -400,6 +419,12 @@ public class OverlayCtl : NativeWindow, IDisposable {
     void Tick() {
         if (pendingMsg != null) { string pm = pendingMsg; pendingMsg = null; Balloon(pm); }
         if (pendingRestart) { pendingRestart = false; Restart(); return; }
+        if (updPhase == "ready" && !updHold) {
+            if (updDeadline == 0) updDeadline = DateTime.Now.AddSeconds(UpdDelaySec).Ticks;
+            if (DateTime.Now.Ticks >= updDeadline) { Restart(); return; }
+            stateDirty = true;
+        }
+        if (stateDirty) { stateDirty = false; WriteState(); }
         updTicks++;
         if (updTicks % 10 == 2) CheckGameAdmin();
         if (updTicks == 4 || updTicks % 7200 == 0) CheckUpdate(false); // ~6 s after start, then every 3 h
@@ -409,7 +434,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
             if (h == IntPtr.Zero) return;
             target = h; seen = true;
             Apply();
-            tray.ShowBalloonTip(2500, "Varashta Guide Overlay", "Ctrl+Alt+Up/Down opacity, Ctrl+Alt+X click-through", ToolTipIcon.Info);
+            tray.ShowBalloonTip(2500, "Gobal POE2 Act Guide Overlay", "Ctrl+Alt+Up/Down opacity, Ctrl+Alt+X click-through", ToolTipIcon.Info);
             return;
         }
         if (onTop && !hidden) SetWindowPos(target, TOPMOST, 0, 0, 0, 0, SWP_FLAGS);
@@ -424,7 +449,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         SetEx(target, ex);
         SetLayeredWindowAttributes(target, 0, (byte)(opacity * 255 / 100), 0x2);
         SetWindowPos(target, onTop ? TOPMOST : NOTOPMOST, 0, 0, 0, 0, SWP_FLAGS);
-        tray.Text = "Varashta Overlay v" + verText + " " + opacity + "%" + (clickThrough ? " [click-through]" : "") + (onTop ? "" : " [not on top]");
+        tray.Text = "Gobal Act Overlay v" + verText + " " + opacity + "%" + (clickThrough ? " [click-through]" : "") + (onTop ? "" : " [not on top]");
         WriteState();
     }
 
@@ -474,7 +499,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     bool AutoUpdateOn() { string v = ReadKey(CfgPath, "AutoUpdate"); return v != "0"; }
 
     void Balloon(string text) {
-        try { tray.ShowBalloonTip(4000, "Varashta Guide Overlay", text, ToolTipIcon.Info); } catch { }
+        try { tray.ShowBalloonTip(4000, "Gobal POE2 Act Guide Overlay", text, ToolTipIcon.Info); } catch { }
         note = DateTime.Now.ToString("HH:mm") + " " + text.Replace("\n", " ");
         WriteState();
     }
@@ -494,6 +519,9 @@ public class OverlayCtl : NativeWindow, IDisposable {
             case "autolog": ResetLog(); break;
             case "openlog": OpenLogFolder(); break;
             case "update": CheckUpdate(true); break;
+            case "restart": if (updPhase == "ready") Restart(); break;
+            case "later": if (updPhase == "ready") { updHold = true; stateDirty = true; } break;
+            case "updclose": if (updPhase == "err") UpdSet("", ""); break;
             case "opup": Step(10); break;
             case "opdn": Step(-10); break;
             case "top": onTop = !onTop; Apply(); break;
@@ -624,7 +652,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
 
     void ReconnectLog() {
         logPath = null; logPos = 0; detectWait = 0;
-        level = 0; charName = ""; charClass = ""; rawLine = ""; area = ""; areaLevel = 0; onlyChar = null; chars.Clear();
+        level = 0; charName = ""; charClass = ""; rawLine = ""; area = ""; areaLevel = 0; scene = ""; onlyChar = null; chars.Clear();
         LogTick();
         if (logPath == null) WriteState();
     }
@@ -649,12 +677,16 @@ public class OverlayCtl : NativeWindow, IDisposable {
         if (repo.EndsWith(".git")) repo = repo.Substring(0, repo.Length - 4);
         if (updating) return;
         updating = true;
-        if (manual) Balloon("업데이트를 확인하는 중입니다...");
+        if (updPhase == "ready") { if (manual) Balloon("업데이트가 이미 준비되어 있습니다. [지금 재시작]을 눌러 적용해 주세요."); return; }
+        if (manual) UpdSet("check", "업데이트를 확인하는 중입니다...");
         string r = repo, b = branch;
         ThreadPool.QueueUserWorkItem(_ => {
             try { DoUpdate(r, b, manual); }
-            catch (Exception ex) { if (manual) pendingMsg = "업데이트 확인 실패: " + ex.Message; }
-            finally { updating = false; }
+            catch (Exception ex) {
+                if (manual || updPhase == "down" || updPhase == "apply") UpdSet("err", ex.Message);
+                else if (updPhase == "check") UpdSet("", "");
+            }
+            finally { updating = false; if (updPhase == "check") UpdSet("", ""); }
         });
     }
 
@@ -662,7 +694,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
         string sha;
         using (var wc = new WebClient()) {
-            wc.Headers["User-Agent"] = "VarashtaGuideOverlay";
+            wc.Headers["User-Agent"] = "GobalPOE2ActGuideOverlay";
             wc.Encoding = Encoding.UTF8;
             string j = wc.DownloadString("https://api.github.com/repos/" + repo + "/commits/" + Uri.EscapeDataString(branch));
             Match m = Regex.Match(j, "\"sha\"\\s*:\\s*\"([0-9a-f]{40})\"");
@@ -672,15 +704,43 @@ public class OverlayCtl : NativeWindow, IDisposable {
         string shaFile = Path.Combine(dir, "update_sha.txt");
         string last = File.Exists(shaFile) ? File.ReadAllText(shaFile).Trim() : "";
         if (last == sha) { if (manual) pendingMsg = "이미 최신 버전입니다."; return; }
+        Version localV = ReadVersion(Path.Combine(dir, "version.txt"));
+        Version rawV = null;
+        try {
+            using (var wc = new WebClient()) {
+                wc.Headers["User-Agent"] = "GobalPOE2ActGuideOverlay"; wc.Encoding = Encoding.UTF8;
+                string vt = wc.DownloadString("https://raw.githubusercontent.com/" + repo + "/" + sha + "/version.txt");
+                foreach (string line in vt.Split('\n')) { string t = line.Trim(); if (t.Length == 0 || t.StartsWith("#")) continue; Version.TryParse(t, out rawV); break; }
+            }
+        } catch { }
+        if (rawV != null && localV != null && rawV <= localV) {
+            File.WriteAllText(shaFile, sha);
+            if (manual) pendingMsg = "이미 최신 버전입니다 (현재 " + localV + ").";
+            return;
+        }
+        if (rawV != null) updNew = rawV.ToString();
+        UpdSet("down", "새 버전" + (rawV != null ? " v" + rawV : "") + "을 내려받는 중입니다...");
 
-        string tmp = Path.Combine(Path.GetTempPath(), "VarashtaUpd_" + Guid.NewGuid().ToString("N"));
+        string tmp = Path.Combine(Path.GetTempPath(), "GobalActUpd_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tmp);
         try {
             string zip = Path.Combine(tmp, "u.zip");
-            using (var wc = new WebClient()) {
-                wc.Headers["User-Agent"] = "VarashtaGuideOverlay";
-                wc.DownloadFile("https://api.github.com/repos/" + repo + "/zipball/" + sha, zip);
+            var req = (HttpWebRequest)WebRequest.Create("https://api.github.com/repos/" + repo + "/zipball/" + sha);
+            req.UserAgent = "GobalPOE2ActGuideOverlay";
+            using (var resp = req.GetResponse())
+            using (var rs = resp.GetResponseStream())
+            using (var fs = File.Create(zip)) {
+                long total = resp.ContentLength, got = 0, shown = 0; byte[] buf = new byte[65536]; int n;
+                while ((n = rs.Read(buf, 0, buf.Length)) > 0) {
+                    fs.Write(buf, 0, n); got += n;
+                    if (got - shown >= 131072) {
+                        shown = got;
+                        string mb = (got / 1048576.0).ToString("0.0") + " MB";
+                        UpdSet("down", "새 버전" + (updNew != "" ? " v" + updNew : "") + "을 내려받는 중입니다... " + (total > 0 ? (got * 100 / total) + "% (" + mb + ")" : mb));
+                    }
+                }
             }
+            UpdSet("apply", "내려받기 완료. 파일을 교체하는 중입니다...");
             string ex = Path.Combine(tmp, "x");
             ZipFile.ExtractToDirectory(zip, ex);
             string[] hits = Directory.GetFiles(ex, "overlay.html", SearchOption.AllDirectories);
@@ -688,9 +748,9 @@ public class OverlayCtl : NativeWindow, IDisposable {
             string src = Path.GetDirectoryName(hits[0]);
             // apply only when the repository holds a NEWER build than this folder
             Version remoteV = ReadVersion(Path.Combine(src, "version.txt"));
-            Version localV = ReadVersion(Path.Combine(dir, "version.txt"));
             if (remoteV == null || (localV != null && remoteV <= localV)) {
                 File.WriteAllText(shaFile, sha);
+                UpdSet("", "");
                 if (manual) pendingMsg = "이미 최신 버전입니다 (현재 " + (localV != null ? localV.ToString() : "?") + ", 저장소 " + (remoteV != null ? remoteV.ToString() : "버전 정보 없음") + ").";
                 return;
             }
@@ -716,9 +776,11 @@ public class OverlayCtl : NativeWindow, IDisposable {
                 changed.Add(rel);
             }
             File.WriteAllText(shaFile, sha);
-            if (changed.Count == 0) { if (manual) pendingMsg = "이미 최신 버전입니다."; return; }
-            pendingMsg = "업데이트를 적용했습니다 (" + changed.Count + "개 파일). 잠시 후 다시 시작합니다.";
-            pendingRestart = true;
+            if (changed.Count == 0) { UpdSet("", ""); if (manual) pendingMsg = "이미 최신 버전입니다."; return; }
+            updNew = remoteV.ToString();
+            updHold = false; updDeadline = 0;
+            UpdSet("ready", "v" + updNew + " 업데이트 준비 완료 (" + changed.Count + "개 파일)");
+            pendingMsg = "v" + updNew + " 업데이트가 준비되었습니다. " + UpdDelaySec + "초 뒤 자동으로 다시 시작합니다.";
         } finally {
             try { Directory.Delete(tmp, true); } catch { }
         }
@@ -839,7 +901,7 @@ public class SetupForm : Form {
     SetupForm(string dir, bool again) {
         this.dir = dir;
         Color bg = Color.FromArgb(18, 15, 13), gold = Color.FromArgb(236, 209, 147), txt = Color.FromArgb(216, 208, 194), dim = Color.FromArgb(150, 140, 120), box = Color.FromArgb(8, 7, 7);
-        Text = "Varashta Guide Overlay · 초기 설정";
+        Text = "Gobal POE2 Act Guide Overlay · 초기 설정";
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen; TopMost = true;
         ClientSize = new Size(460, 430); BackColor = bg; ForeColor = txt;
@@ -955,5 +1017,5 @@ Start-Process -FilePath $edge -ArgumentList @(
     '--window-position=20,80', '--no-first-run', '--disable-background-mode',
     '--disable-features=Translate,msEdgeStartupBoost')
 
-$ctl = New-Object OverlayCtl -ArgumentList 'Varashta Guide Overlay', $here
+$ctl = New-Object OverlayCtl -ArgumentList 'Gobal POE2 Act Guide Overlay', $here
 [System.Windows.Forms.Application]::Run()
