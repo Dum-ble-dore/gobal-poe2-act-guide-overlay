@@ -13,7 +13,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE p, LPWSTR a, int n) {
     GetSystemDirectoryW(sys, MAX_PATH);
     swprintf(cmd, 4 * MAX_PATH, L"\"%ls\\WindowsPowerShell\\v1.0\\powershell.exe\" -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"%ls\"", sys, ps1);
     STARTUPINFOW si; PROCESS_INFORMATION pi;
-    ZeroMemory(&si, sizeof si); si.cb = sizeof si; si.dwFlags = STARTF_USESHOWWINDOW; si.wShowWindow = SW_HIDE;
+    ZeroMemory(&si, sizeof si); si.cb = sizeof si;
     if (!CreateProcessW(NULL, cmd, NULL, NULL, FALSE, CREATE_NO_WINDOW, NULL, dir, &si, &pi)) {
         MessageBoxW(NULL, L"PowerShell을 실행하지 못했습니다.", L"Varashta Guide Overlay", MB_ICONERROR);
         return 1;
