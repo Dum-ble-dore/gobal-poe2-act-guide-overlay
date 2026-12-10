@@ -8,7 +8,3 @@
 # AutoUpdate=0
 # 클릭 통과 중 오버레이를 잠깐 조작할 때 누르는 키 (Ctrl / Alt / Shift / None)
 # ClickKey=Ctrl
-Character=
-League=Conquerors of Wraeclast (1.0 챌린지 리그)
-LogPath=
-FullHeight=
