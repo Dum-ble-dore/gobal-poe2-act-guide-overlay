@@ -118,6 +118,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     // auto-hide title bar: clip the Edge caption off with a window region while the mouse is away; show it again on hover
     bool titleCut = false; long titleOutSince = 0; int titleW = 0, titleH = 0;
     [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int idx, uint dpi);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
     System.Windows.Forms.Timer timer;
     string titleKey;
     string dir;
@@ -198,7 +199,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         autoItem = new ToolStripMenuItem("자동 업데이트", null, (s, e) => { bool on = !AutoUpdateOn(); SetCfg("AutoUpdate", on ? "1" : "0"); autoItem.Checked = on; Balloon(on ? "자동 업데이트를 켰습니다." : "자동 업데이트를 껐습니다."); });
         autoItem.Checked = AutoUpdateOn();
         menu.Items.Add(autoItem);
-        titleItem = new ToolStripMenuItem("제목 표시줄 자동 숨김", null, (s, e) => { bool on = !AutoTitleOn(); SetCfg("AutoHideTitle", on ? "1" : "0"); titleItem.Checked = on; if (!on) TitleShow(); });
+        titleItem = new ToolStripMenuItem("윈도우 제목 표시줄 숨기기", null, (s, e) => { bool on = !AutoTitleOn(); SetCfg("AutoHideTitle", on ? "1" : "0"); titleItem.Checked = on; if (!on) TitleShow(); });
         titleItem.Checked = AutoTitleOn();
         menu.Items.Add(titleItem);
         menu.Items.Add(new ToolStripSeparator());
@@ -494,7 +495,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         try {
             string js = "window.__ovState&&window.__ovState({\"level\":" + level + ",\"name\":\"" + J(charName) + "\",\"cls\":\"" + J(charClass) +
                 "\",\"t\":" + (stamp % 100000000) + ",\"log\":\"" + J(logPath) + "\",\"raw\":\"" + J(rawLine) + "\",\"area\":\"" + J(area) + "\",\"scene\":\"" + J(scene) + "\",\"alvl\":" + areaLevel + ",\"live\":1,\"note\":\"" + J(note) + "\",\"only\":\"" + J(onlyChar) + "\",\"chars\":" + CharsJson() + ",\"cfgchar\":" + (ReadKey(CfgPath, "Character") != null ? 1 : 0) + ",\"league\":\"" + J(ReadKey(CfgPath, "League")) + "\",\"op\":" + opacity + ",\"top\":" + (onTop ? 1 : 0) + ",\"ct\":" + (clickThrough ? 1 : 0) +
-                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"frameless\":" + (frameless ? 1 : 0) + ",\"upd\":\"" + J(updPhase) + "\",\"updmsg\":\"" + J(updMsg) + "\",\"updnew\":\"" + J(updNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (updHold ? 1 : 0) + "});";
+                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"frameless\":" + (frameless || titleCut ? 1 : 0) + ",\"upd\":\"" + J(updPhase) + "\",\"updmsg\":\"" + J(updMsg) + "\",\"updnew\":\"" + J(updNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (updHold ? 1 : 0) + "});";
             charsDirty = false;
             byte[] data = new UTF8Encoding(false).GetBytes(js);
             string stPath = Path.Combine(dir, "state.js");
@@ -639,6 +640,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
             case "drag": StartDrag(1); break;
             case "resize": StartDrag(2); break;
             case "min": if (target != IntPtr.Zero) ShowWindow(target, 6); break;
+            case "max": if (target != IntPtr.Zero) ShowWindow(target, IsZoomed(target) ? 9 : 3); break;
             case "quit": Quit(); break;
             case "slim": {
                 string sa = m.Groups["a"].Success ? m.Groups["a"].Value : "0";
@@ -736,25 +738,18 @@ public class OverlayCtl : NativeWindow, IDisposable {
     }
     void TitleTick() {
         if (target == IntPtr.Zero || !IsWindow(target) || frameless || hidden) return;
-        if (!AutoTitleOnCached()) { TitleShow(); return; }
+        if (!AutoTitleOnCached()) { if (titleCut) { TitleShow(); stateDirty = true; } return; }
         IntPtr dc = DpiOn();
         try {
             RECT r; if (!GetWindowRect(target, out r)) return;
-            PT c; GetCursorPos(out c);
-            bool inside = c.X >= r.L && c.X < r.R && c.Y >= r.T && c.Y < r.B;
-            bool ct = clickThrough && !peek;              // click-through: never pop the title bar while playing
-            long now = DateTime.Now.Ticks / 10000;
             int w = r.R - r.L, h = r.B - r.T;
-            if (inside && !ct) { titleOutSince = 0; if (titleCut) TitleShow(); return; }
-            if ((GetAsyncKeyState(0x01) & 0x8000) != 0) return; // still dragging/resizing
-            if (titleOutSince == 0) titleOutSince = now;
-            if (titleCut && (w != titleW || h != titleH)) titleCut = false;   // size changed: region must be rebuilt
+            if (titleCut && (w != titleW || h != titleH)) titleCut = false;   // size changed: rebuild the region
             if (titleCut) { RECT rb; if (GetWindowRgnBox(target, out rb) == 0) titleCut = false; }   // Edge dropped our region: put it back
-            if (titleCut || now - titleOutSince < 3000) return;
+            if (titleCut) return;
             int cut = TitleCut(r);
             if (cut <= 0 || cut >= h - 40) return;
             IntPtr rgn = CreateRectRgn(0, cut, w, h);
-            if (SetWindowRgn(target, rgn, true) != 0) { titleCut = true; titleW = w; titleH = h; }
+            if (SetWindowRgn(target, rgn, true) != 0) { titleCut = true; titleW = w; titleH = h; stateDirty = true; }
         } catch { } finally { DpiOff(dc); }
     }
     bool autoTitleVal = true; long autoTitleRead = 0;
@@ -770,7 +765,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     }
 
     void StartDrag(int mode) {
-        if (!frameless || target == IntPtr.Zero || (GetAsyncKeyState(0x01) & 0x8000) == 0) return;
+        if (!(frameless || titleCut) || target == IntPtr.Zero || (GetAsyncKeyState(0x01) & 0x8000) == 0) return;
         IntPtr dc = DpiOn();
         try { GetCursorPos(out dragPt); GetWindowRect(target, out dragWin); } finally { DpiOff(dc); }
         dragMode = mode; dragTimer.Start();
