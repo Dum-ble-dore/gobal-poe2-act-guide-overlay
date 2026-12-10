@@ -37,7 +37,12 @@ try {
 
 $html = Join-Path $here 'overlay.html'
 $profileDir = Join-Path $env:LOCALAPPDATA 'GobalPOE2ActOverlay\edge'
-$url = ([System.Uri]$html).AbsoluteUri + '?v=' + (Get-Item $html).LastWriteTimeUtc.Ticks
+$__parts = ($html -replace '\\', '/') -split '/'
+$__enc = for ($__i = 0; $__i -lt $__parts.Length; $__i++) {
+    if ($__i -eq 0 -and $__parts[$__i] -match '^[A-Za-z]:$') { $__parts[$__i] }
+    else { [System.Uri]::EscapeDataString($__parts[$__i]) }
+}
+$url = 'file:///' + ($__enc -join '/') + '?v=' + (Get-Item -LiteralPath $html).LastWriteTimeUtc.Ticks
 
 $edge = $null
 foreach ($p in @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe",
@@ -50,7 +55,7 @@ Add-Type -AssemblyName System.Windows.Forms, System.Drawing, System.IO.Compressi
 $refs = @('System.Windows.Forms', 'System.Drawing',
           [System.IO.Compression.ZipArchive].Assembly.Location,
           [System.IO.Compression.ZipFile].Assembly.Location)
-Add-Type -ReferencedAssemblies $refs -IgnoreWarnings -TypeDefinition @'
+$__csCode = @'
 using System;
 using System.Text;
 using System.Drawing;
@@ -130,6 +135,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     void UpdSet(string phase, string msg) { updPhase = phase; updMsg = msg ?? ""; stateDirty = true; }
     int updTicks = 0;
     string area = ""; int areaLevel = 0; string scene = "";
+    long parseSeq = 0, areaSeq = -1000, areaLogSec = -1000;
     string note = "";
     string hkFail = "";
     string verText = "?";
@@ -141,9 +147,23 @@ public class OverlayCtl : NativeWindow, IDisposable {
     System.Windows.Forms.Timer cmdTimer;
     static readonly Regex CmdRx = new Regex(@"#cmd=(?<c>[a-z]+)(?::(?<a>[^@]*))?@(?<id>\d+)");
     List<string[]> chars = new List<string[]>(); // name, class, level (most recent last)
+    static readonly Regex LogTsRx = new Regex(@"^(?<y>\d{4})/(?<m>\d{2})/(?<d>\d{2})\s+(?<h>\d{2}):(?<mi>\d{2}):(?<s>\d{2})");
     static readonly Regex SceneRx = new Regex(@"\[SCENE\] Set Source \[(?<n>[^\]]+)\]");
     static readonly Regex AreaRx = new Regex(@"Generating level (?<lv>\d+) area ""(?<id>[^""]+)""");
-    static readonly Regex LvRx = new Regex(@"\] : (?<name>[^\s(]+)\s*\((?<cls>[^)]+)\)[^\r\n]*?(?:(?:level|레벨)\D{0,4}?(?<lv>\d{1,3})|(?<lv2>\d{1,3})\s*레벨)", RegexOptions.IgnoreCase);
+    static readonly Regex EnterAreaRx = new Regex(@"Entering area (?<id>[A-Za-z0-9_]+)\b");
+    static readonly Regex LvRx = new Regex(@"\](?:\s*:)?\s+(?<name>[^\s(:]+)\s*\((?<cls>[^)\r\n]+)\)[^\r\n]*?(?:(?:is now level|reached level|level|레벨)\D{0,6}?(?<lv>\d{1,3})\b|(?<lv2>\d{1,3})\s*레벨)", RegexOptions.IgnoreCase);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    public static void FocusExisting(string key) {
+        try {
+            EnumWindows((h, l) => {
+                if (!IsWindowVisible(h)) return true;
+                var sb = new StringBuilder(512);
+                GetWindowText(h, sb, 512);
+                if (sb.ToString().Contains(key)) { ShowWindow(h, 9); SetForegroundWindow(h); return false; }
+                return true;
+            }, IntPtr.Zero);
+        } catch { }
+    }
 
     public OverlayCtl(string titleKey, string dir) {
         this.titleKey = titleKey;
@@ -253,7 +273,12 @@ public class OverlayCtl : NativeWindow, IDisposable {
                 var buf = new byte[len - start];
                 int read = 0;
                 while (read < buf.Length) { int n = fs.Read(buf, read, buf.Length - read); if (n <= 0) break; read += n; }
-                string[] lines = Encoding.UTF8.GetString(buf, 0, read).Split('\n');
+                int off = 0;
+                if (start > 0 && read > 0) {
+                    int fn = Array.IndexOf(buf, (byte)10, 0, read);
+                    if (fn >= 0 && fn + 1 < read) off = fn + 1;
+                }
+                string[] lines = Encoding.UTF8.GetString(buf, off, read - off).Split('\n');
                 for (int i = lines.Length - 1; i >= 0 && names.Count < 8; i--) {
                     Match m = LvRx.Match(lines[i]);
                     if (!m.Success) continue;
@@ -332,17 +357,55 @@ public class OverlayCtl : NativeWindow, IDisposable {
         return null;
     }
 
+    static long ParseLogSec(string line) {
+        if (line.Length < 19) return -1;
+        Match tm = LogTsRx.Match(line);
+        if (!tm.Success) return -1;
+        DateTime dt;
+        if (DateTime.TryParseExact(tm.Value, "yyyy/MM/dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out dt))
+            return dt.Ticks / TimeSpan.TicksPerSecond;
+        return -1;
+    }
+
     bool Parse(string line) {
+        if (line.Length == 0) return false;
+        parseSeq++;
         if (line.IndexOf("[SCENE]", StringComparison.Ordinal) >= 0) {
             Match sc = SceneRx.Match(line);
             if (sc.Success) {
                 string n = sc.Groups["n"].Value.Trim();
-                if (n.Length > 0 && n != "(null)" && n != "(unknown)") { scene = n; stamp2 = DateTime.Now.Ticks; return true; }
+                if (n.Length > 0 && n != "(null)" && n != "(unknown)") {
+                    scene = n;
+                    long sec = ParseLogSec(line);
+                    bool staleArea = (parseSeq - areaSeq > 40) || (sec > 0 && areaLogSec > 0 && Math.Abs(sec - areaLogSec) > 15);
+                    if (staleArea) { area = ""; areaLevel = 0; }
+                    stamp2 = DateTime.Now.Ticks;
+                    return true;
+                }
             }
         }
         if (line.IndexOf("Generating level", StringComparison.Ordinal) >= 0) {
             Match a = AreaRx.Match(line);
-            if (a.Success) { area = a.Groups["id"].Value; int.TryParse(a.Groups["lv"].Value, out areaLevel); stamp2 = DateTime.Now.Ticks; return true; }
+            if (a.Success) {
+                area = a.Groups["id"].Value;
+                int.TryParse(a.Groups["lv"].Value, out areaLevel);
+                areaSeq = parseSeq;
+                long sec = ParseLogSec(line);
+                if (sec > 0) areaLogSec = sec;
+                stamp2 = DateTime.Now.Ticks;
+                return true;
+            }
+        }
+        if (line.IndexOf("Entering area ", StringComparison.Ordinal) >= 0) {
+            Match ea = EnterAreaRx.Match(line);
+            if (ea.Success) {
+                area = ea.Groups["id"].Value;
+                areaSeq = parseSeq;
+                long sec = ParseLogSec(line);
+                if (sec > 0) areaLogSec = sec;
+                stamp2 = DateTime.Now.Ticks;
+                return true;
+            }
         }
         Match m = LvRx.Match(line);
         if (!m.Success) return false;
@@ -356,15 +419,21 @@ public class OverlayCtl : NativeWindow, IDisposable {
         return true;
     }
 
-    void ReadFrom(long start, long end) {
+    void ReadFrom(long start, long end, bool skipPartialFirstLine) {
         using (var fs = new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
             fs.Seek(start, SeekOrigin.Begin);
             var buf = new byte[end - start];
             int read = 0;
             while (read < buf.Length) { int n = fs.Read(buf, read, buf.Length - read); if (n <= 0) break; read += n; }
-            int lastNl = Array.LastIndexOf(buf, (byte)10, read > 0 ? read - 1 : 0);
+            if (read <= 0) return;
+            int lastNl = Array.LastIndexOf(buf, (byte)10, read - 1);
             if (lastNl < 0) return; // wait for full line
-            string text = Encoding.UTF8.GetString(buf, 0, lastNl + 1);
+            int off = 0;
+            if (skipPartialFirstLine && start > 0) {
+                int fn = Array.IndexOf(buf, (byte)10, 0, lastNl + 1);
+                if (fn >= 0 && fn + 1 <= lastNl) off = fn + 1;
+            }
+            string text = Encoding.UTF8.GetString(buf, off, lastNl + 1 - off);
             logPos = start + lastNl + 1;
             foreach (string ln in text.Split('\n')) Parse(ln.TrimEnd('\r'));
         }
@@ -381,7 +450,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
                 long len = new FileInfo(f).Length;
                 long start = Math.Max(0, len - 8L * 1024 * 1024);
                 logPos = start;
-                ReadFrom(start, len);
+                ReadFrom(start, len, start > 0);
                 logPos = len;
                 WriteState();
                 return;
@@ -390,7 +459,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
             if (l2 < logPos) logPos = 0;
             if (l2 > logPos) {
                 int before = level; long st = stamp; long st2 = stamp2;
-                ReadFrom(logPos, l2);
+                ReadFrom(logPos, l2, false);
                 if (level != before || stamp != st || stamp2 != st2 || charsDirty) WriteState();
             }
         } catch { }
@@ -420,7 +489,16 @@ public class OverlayCtl : NativeWindow, IDisposable {
                 "\",\"t\":" + (stamp % 100000000) + ",\"log\":\"" + J(logPath) + "\",\"raw\":\"" + J(rawLine) + "\",\"area\":\"" + J(area) + "\",\"scene\":\"" + J(scene) + "\",\"alvl\":" + areaLevel + ",\"live\":1,\"note\":\"" + J(note) + "\",\"only\":\"" + J(onlyChar) + "\",\"chars\":" + CharsJson() + ",\"cfgchar\":" + (ReadKey(CfgPath, "Character") != null ? 1 : 0) + ",\"league\":\"" + J(ReadKey(CfgPath, "League")) + "\",\"op\":" + opacity + ",\"top\":" + (onTop ? 1 : 0) + ",\"ct\":" + (clickThrough ? 1 : 0) +
                 ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"frameless\":" + (frameless ? 1 : 0) + ",\"upd\":\"" + J(updPhase) + "\",\"updmsg\":\"" + J(updMsg) + "\",\"updnew\":\"" + J(updNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (updHold ? 1 : 0) + "});";
             charsDirty = false;
-            File.WriteAllText(Path.Combine(dir, "state.js"), js, new UTF8Encoding(false));
+            byte[] data = new UTF8Encoding(false).GetBytes(js);
+            string stPath = Path.Combine(dir, "state.js");
+            for (int t = 0; t < 3; t++) {
+                try {
+                    using (var fs = new FileStream(stPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) {
+                        fs.Write(data, 0, data.Length);
+                    }
+                    break;
+                } catch { if (t < 2) Thread.Sleep(15); }
+            }
         } catch { }
     }
 
@@ -713,7 +791,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
 
     void ReconnectLog() {
         logPath = null; logPos = 0; detectWait = 0;
-        level = 0; charName = ""; charClass = ""; rawLine = ""; area = ""; areaLevel = 0; scene = ""; onlyChar = null; chars.Clear();
+        level = 0; charName = ""; charClass = ""; rawLine = ""; area = ""; areaLevel = 0; scene = ""; parseSeq = 0; areaSeq = -1000; areaLogSec = -1000; onlyChar = null; chars.Clear();
         LogTick();
         if (logPath == null) WriteState();
     }
@@ -1067,17 +1145,44 @@ public class SetupForm : Form {
 }
 '@
 
-[System.Windows.Forms.Application]::EnableVisualStyles()
-
-# First run: character name / league / log file, before the overlay opens
-if ([SetupForm]::Needed($here)) {
-    if (-not [SetupForm]::Run($here, $false)) { exit 0 }
+for ($__try = 1; $__try -le 3; $__try++) {
+    if ('OverlayCtl' -as [type]) { break }
+    try {
+        Add-Type -ReferencedAssemblies $refs -IgnoreWarnings -TypeDefinition $__csCode
+        break
+    } catch {
+        if ($__try -eq 3) { throw }
+        Start-Sleep -Milliseconds 400
+    }
 }
 
-Start-Process -FilePath $edge -ArgumentList @(
-    "--app=$url", "--user-data-dir=$profileDir", '--window-size=460,900',
-    '--window-position=20,80', '--no-first-run', '--disable-background-mode',
-    '--disable-features=Translate,msEdgeStartupBoost')
+$__createdNew = $false
+$__mutex = New-Object System.Threading.Mutex($true, 'Local\GobalPOE2ActGuideOverlay_Mutex', [ref]$__createdNew)
+if (-not $__createdNew) {
+    try {
+        if (-not $__mutex.WaitOne(4000)) {
+            [OverlayCtl]::FocusExisting('Gobal POE2 Act Guide Overlay')
+            exit 0
+        }
+    } catch [System.Threading.AbandonedMutexException] { }
+}
 
-$ctl = New-Object OverlayCtl -ArgumentList 'Gobal POE2 Act Guide Overlay', $here
-[System.Windows.Forms.Application]::Run()
+try {
+    [System.Windows.Forms.Application]::EnableVisualStyles()
+
+    # First run: character name / league / log file, before the overlay opens
+    if ([SetupForm]::Needed($here)) {
+        if (-not [SetupForm]::Run($here, $false)) { exit 0 }
+    }
+
+    Start-Process -FilePath $edge -ArgumentList @(
+        "`"--app=$url`"", "`"--user-data-dir=$profileDir`"", '--window-size=460,900',
+        '--window-position=20,80', '--no-first-run', '--disable-background-mode',
+        '--disable-features=Translate,msEdgeStartupBoost')
+
+    $ctl = New-Object OverlayCtl -ArgumentList 'Gobal POE2 Act Guide Overlay', $here
+    [System.Windows.Forms.Application]::Run()
+} finally {
+    try { $__mutex.ReleaseMutex() } catch { }
+    try { $__mutex.Dispose() } catch { }
+}

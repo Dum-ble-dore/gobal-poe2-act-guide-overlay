@@ -316,6 +316,8 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
 .ag-guide li{display:flex;align-items:baseline;gap:6px;font-size:12.5px;line-height:1.45;color:#e4dac4}
 .ag-guide li i{flex:none;width:7px;height:7px;border-radius:50%;transform:translateY(-1px)}
 .ag-guide li em{flex:none;font-style:normal;font-size:10.5px;color:#8c7f68;min-width:44px}
+.ag-now{color:#7fe08f!important;border-color:#2f7a44!important;background:rgba(47,122,68,.18)}
+#ag-acts button.here::after{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#58d36b;box-shadow:0 0 5px #58d36b;margin-left:5px;vertical-align:middle}
 
 .hero .art{display:none}
 #wbar,#wgrip{display:none!important} body.frameless #wbar{display:flex!important} body.frameless #wgrip{display:block!important}
@@ -3541,7 +3543,7 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
 <circle cx="-2213" cy="-15208" r="34" fill="#2a251e" stroke="#5a4e3c" stroke-width="10"/>
 </svg></div></details>
 </section>
-<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.6.1</span></div>
+<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.6.5</span></div>
 </main>
 <div id="updbar" hidden><div class="ub-t"><b id="ub-h">업데이트</b><span id="ub-m"></span></div><div class="ub-p"><i id="ub-bar"></i></div><div class="ub-b"><button id="ub-now">지금 재시작</button><button id="ub-later">나중에</button><button id="ub-close">닫기</button></div></div>
 <div id="wgrip" title="끌어서 창 크기 조절"></div>
@@ -3640,10 +3642,11 @@ function winRender(s){if(s.op==null)return; document.getElementById('w-op').text
  ['w-top','w-ct'].forEach(function(id,i){var b=document.getElementById(id),p=+(b.getAttribute('data-pend')||0);if(Date.now()-p>2500)b.classList.toggle('on',!!(i?s.ct:s.top))});
  var k=document.getElementById('w-keys'), warn='';
  if(s.hkfail)warn+='등록 실패한 단축키: '+s.hkfail+' (다른 프로그램이 사용 중) · 위 버튼이나 트레이 메뉴를 쓰세요. ';
- if(s.gameadmin&&!s.admin)warn+='게임이 관리자 권한으로 실행 중입니다. 단축키가 안 들으면 트레이 메뉴 [관리자 권한으로 다시 실행]을 누르세요.';
+ if(s.gameadmin&&!s.admin)warn+='게임이 관리자 권한으로 실행 중입니다. 단축키가 안 들으면 여기를 눌러 [관리자 권한으로 다시 실행]하세요.';
  document.body.classList.toggle('peek',!!s.peek); document.body.classList.toggle('frameless',!!s.frameless);
- var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.6.1 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.6.1'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
+ var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.6.5 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.6.5'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
  var pk=s.peekkey||'';
+ k.onclick=(s.gameadmin&&!s.admin)?function(){sendCmd('admin')}:null; k.style.cursor=(s.gameadmin&&!s.admin)?'pointer':'';
  if(warn){k.textContent=warn;k.classList.add('warn')}
  else if(s.ct&&pk){k.textContent=s.peek?'조작 가능 ('+pk+' 누르는 중) · 손을 떼면 다시 클릭 통과':'클릭 통과 중 · '+pk+' 키를 누르고 있는 동안 오버레이를 조작할 수 있습니다';k.classList.remove('warn')}
  else{k.textContent='단축키: Ctrl+Alt+↑/↓(또는 PgUp/PgDn) 투명도 · Ctrl+Alt+X 클릭 통과 · Ctrl+Alt+T 항상 위 · Ctrl+Alt+H 숨기기'+(pk?' · 클릭 통과 중에는 '+pk+'를 누르고 있으면 조작':'');k.classList.remove('warn')}}
@@ -3688,16 +3691,18 @@ function stageOf(lv){return lv<21?1:(lv<36?2:3)}
 function stageApply(lv){var st=stageOf(lv);tabs.forEach(function(b){if(b.getAttribute('data-t')!=='4')b.classList.toggle('cur',b.getAttribute('data-t')==st)});
  if(auto.checked&&st!==lastStage&&curTab!=='4')show(st);lastStage=st}
 var lastArea='';
-function areaApply(s){var box=document.getElementById('st-area'); if(!s.area){box.classList.remove('on');return}
- var id=s.area.replace(/_(?:\d+)?$/,'')===s.area?s.area:s.area; var nm=window.__AREAS[s.area]||s.areaName||s.area;
- var act=/^G(\d)/.exec(s.area), ip=/^P\d/.test(s.area); var actT=act?act[1]+'막':(ip?'막간':'');
- var hits=window.__RW.filter(function(r){return r.id===s.area&&LS.getItem('v_'+r.k)!=='1'});
- var h='📍 <b>'+nm+'</b> <span class="mini">'+actT+(s.alvl?' · 지역 Lv '+s.alvl:'')+'</span>';
+function areaApply(s){var box=document.getElementById('st-area'), aid=s.area||window.__resolvedArea||'';
+ if(!aid&&!s.scene){box.classList.remove('on');return}
+ var nm=s.scene||(window.__AREAS&&window.__AREAS[aid])||s.areaName||aid;
+ var act=/^G(\d)/.exec(aid), ip=/^P\d/.test(aid); var actT=act?act[1]+'막':(ip?'막간':(window.__resolvedAct?window.__resolvedAct+'막':''));
+ var hits=aid?window.__RW.filter(function(r){return r.id===aid&&LS.getItem('v_'+r.k)!=='1'}):[];
+ var h='📍 <b>'+esc(nm)+'</b> <span class="mini">'+actT+(s.alvl?' · 지역 Lv '+s.alvl:'')+'</span>';
  if(hits.length) h+='<br>'+hits.map(function(r){return '<span class="hit">'+(r.tag==='must'?'필수':'권장')+'</span> '+r.what+' → '+r.rew}).join('<br>');
  box.innerHTML=h; box.classList.add('on');
- document.querySelectorAll('.rw').forEach(function(l){l.classList.toggle('here',l.getAttribute('data-area')===s.area)});
- if(s.area!==lastArea){lastArea=s.area; var el=document.querySelector('.pane.on .rw.here'); if(el&&el.scrollIntoView&&hits.length) el.scrollIntoView({block:'nearest'});}}
-window.__ovState=function(s){if(!s)return; if(s.live)gotState=true; lastS=s; areaApply(s); if(window.__actZone)window.__actZone(s); if(s.live){cfgRender(s);winRender(s);updRender(s)}
+ document.querySelectorAll('.rw').forEach(function(l){l.classList.toggle('here',!!aid&&l.getAttribute('data-area')===aid)});
+ var curKey=aid+'|'+(s.scene||'');
+ if(curKey!==lastArea){lastArea=curKey; var el=document.querySelector('.pane.on .rw.here'); if(el&&el.scrollIntoView&&hits.length) el.scrollIntoView({block:'nearest'});}}
+window.__ovState=function(s){if(!s)return; if(s.live)gotState=true; lastS=s; if(window.__actZone)window.__actZone(s); areaApply(s); if(s.live){cfgRender(s);winRender(s);updRender(s)}
  if(s.league){var sb=document.querySelector('.hero .sub');if(sb&&!sb.getAttribute('data-l0'))sb.setAttribute('data-l0',sb.textContent);if(sb)sb.textContent=s.league}
  if(!s.log){if(s.live)msg('');return}
  if(!s.level){msg('로그 연결됨 · 레벨업 기록 대기 중');return}
@@ -3884,16 +3889,20 @@ function mapSVG(z){var sch=(seedOf(z.id)==='B'&&D.SEED_B_LAYOUTS[z.id])||D.LAYOU
 var GCOL={start:'#58d36b',exit:'#ff9a4a',boss:'#ff6b5a',reward:'#ffd54a',hint:'#f1ead6',note:'#cfcfd4'},GLAB={start:'입구',exit:'출구·경로',boss:'보스',reward:'보상',hint:'힌트',note:'메모'};
 function guideHTML(){if(!GUIDE||!GUIDE.items.length)return '';var ord=['hint','exit','start','boss','reward','note'],h='<div class="ag-gh">도식 가이드 <small>지도 위치는 도식 기준이라 지형엔 글로만 표시</small></div><ul>';
  GUIDE.items.slice().sort(function(a,b){return ord.indexOf(a.cat)-ord.indexOf(b.cat)}).forEach(function(i){h+='<li><i style="background:'+(GCOL[i.cat]||'#cfcfd4')+'"></i><em>'+(GLAB[i.cat]||'메모')+'</em>'+esc(i.t)+'</li>'});return h+'</ul>'}
-function isDone(id){return LS.getItem('ag_done_'+id)==='1'}
-function setDone(id,v){LS.setItem('ag_done_'+id,v?'1':'0')}
-var cur=Math.max(0,Math.min(Z.length-1,+(LS.getItem('ag_cur')||0))), act=Z[cur].act;
+var CH=LS.getItem('ag_lastch')||'';function PK(k){return CH?k+'@'+CH:k}
+function isDone(id){return LS.getItem(PK('ag_done_'+id))==='1'}
+function setDone(id,v){LS.setItem(PK('ag_done_'+id),v?'1':'0')}
+var cur=Math.max(0,Math.min(Z.length-1,+(LS.getItem(PK('ag_cur'))||0))), act=Z[cur].act;
+function setChar(c){c=String(c||'').trim().toLowerCase();if(!c||c===CH)return false;
+ if(!LS.getItem('ag_migrated')){LS.setItem('ag_migrated','1');Z.forEach(function(q){var v=LS.getItem('ag_done_'+q.id);if(v!=null)LS.setItem('ag_done_'+q.id+'@'+c,v)});var oc=LS.getItem('ag_cur');if(oc!=null)LS.setItem('ag_cur@'+c,oc)}
+ CH=c;LS.setItem('ag_lastch',c);cur=Math.max(0,Math.min(Z.length-1,+(LS.getItem(PK('ag_cur'))||0)));here=-1;lastKey='';return true}
 var follow=document.getElementById('ag-follow'); follow.checked=LS.getItem('ag_follow')!=='0';
 follow.onchange=function(){LS.setItem('ag_follow',follow.checked?'1':'0')};
 function row(lab,cls,txt){return txt?'<div class="ag-r '+cls+'"><span>'+lab+'</span><div>'+esc(txt)+'</div></div>':''}
 
 var BN=[];var ZN=null;function zoneNames(){if(ZN)return ZN;var m={};Z.forEach(function(q){var n=String(q.name).replace(/\s*\([^)]*\)\s*$/,'').trim();if(n.length>=2)m[n]=1});ZN=Object.keys(m).sort(function(a,b){return b.length-a.length});return ZN}
 function hiZ(t){var h=esc(t),ns=zoneNames();BN.slice().sort(function(a,b){return b.length-a.length}).forEach(function(b){var e=esc(b);if(h.indexOf(e)>=0)h=h.split(e).join('\u0001'+e+'\u0002')});h=h.replace(/\u0001([^\u0002]*)\u0002/g,function(m,x){return '<b class="bn">'+x.replace(/[가-힣]/g,function(c){return c+'\u200b'}).replace(/\u200b/g,'')+'</b>'});h=h.replace(/\s*→\s*/g,' <i class="ar">▶</i> ');if(!ns.length)return h;var re=new RegExp('('+ns.map(function(n){return esc(n).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}).join('|')+')','g');return h.replace(re,'<b class="zn">$1</b>')}
-function splitTop(t){var o=[],d=0,b='';t=String(t||'');for(var i=0;i<t.length;i++){var c=t[i];if(c==='('||c==='（')d++;else if(c===')'||c==='）')d=Math.max(0,d-1);
+function splitTop(t){var o=[],d=0,b='';t=String(t||'');for(var i=0;i<t.length;i++){var c=t[i];if(c==='('||c==='（'||c==='['||c==='［')d++;else if(c===')'||c==='）'||c===']'||c==='］')d=Math.max(0,d-1);
  if(d===0&&(c==='&'||c===','||c==='/'||c==='·'&&false)){if(b.trim())o.push(b.trim());b='';continue}b+=c}if(b.trim())o.push(b.trim());return o}
 function rwRow(tag,cls,t){var m=t.match(/^(.*?)\s*[(（](.*)[)）]\s*$/),src=m?m[1]:'',it=m?m[2]:t;
  return '<div class="ag-rw '+cls+'"><span class="tg">'+tag+'</span><div>'+(src?esc(src)+' ':'')+'<b class="it">'+esc(it)+'</b></div></div>'}
@@ -3905,11 +3914,11 @@ function infoHTML(z){var h='';
  tips=tips.concat(EX.TIPS[z.id]||[]);
  if(tips.length)h+='<div class="ag-tips"><h5><svg viewBox="0 0 16 16" width="13" height="13"><path d="M8 1.5a4.5 4.5 0 0 0-2.6 8.2c.4.3.6.7.6 1.1V12h4v-1.2c0-.4.2-.8.6-1.1A4.5 4.5 0 0 0 8 1.5z" fill="none" stroke="#ffb53c" stroke-width="1.3"/><path d="M6.2 14h3.6" stroke="#ffb53c" stroke-width="1.3" stroke-linecap="round"/></svg>공략 팁</h5><ul>'+tips.map(function(t){return '<li>'+hiZ(t)+'</li>'}).join('')+'</ul></div>';
  return h}
-function render(){oldMode(false);var mb=document.getElementById('ag-map');if(mb)mb.classList.toggle('flat',FLAT);var sb=document.getElementById('ag-3d');if(sb){sb.textContent={ter:'지형',flat:'도식',d3:'입체'}[VMODE==='3d'?'d3':VMODE]}var z=Z[cur];act=z.act;LS.setItem('ag_cur',cur);
- document.querySelectorAll('#ag-acts button').forEach(function(b){b.classList.toggle('on',+b.getAttribute('data-a')===act)});
+function render(){oldMode(false);var mb=document.getElementById('ag-map');if(mb)mb.classList.toggle('flat',FLAT);var sb=document.getElementById('ag-3d');if(sb){sb.textContent={ter:'지형',flat:'도식',d3:'입체'}[VMODE==='3d'?'d3':VMODE]}var z=Z[cur];act=z.act;LS.setItem(PK('ag_cur'),cur);
+ document.querySelectorAll('#ag-acts button').forEach(function(b){b.classList.toggle('on',+b.getAttribute('data-a')===act);b.classList.toggle('here',here>=0&&Z[here]&&+b.getAttribute('data-a')===Z[here].act)});
  var cf=CONF[D.ZONE_CONF[z.id]]||null;
  document.getElementById('ag-name').textContent=z.name;
- document.getElementById('ag-meta').innerHTML=esc(D.ACTS[z.act].label+' · '+z.step+'단계 · '+(z.lv||''))+(EX.XP.indexOf(z.id)>=0?' <em class="ag-xp" title="경험치를 모으기 좋은 지역">경험치 ★</em>':'')+(z.optional?' <em class="ag-opt">'+esc(z.optional)+'</em>':'')+(cf?' <em class="ag-cf '+cf[1]+'" title="지도 도식이 실제와 맞을 가능성">도식 '+cf[0]+'</em>':'');
+ document.getElementById('ag-meta').innerHTML=esc(D.ACTS[z.act].label+' · '+z.step+'단계 · '+(z.lv||''))+(z.index===here?' <em class="ag-now">● 현재 위치</em>':'')+(EX.XP.indexOf(z.id)>=0?' <em class="ag-xp" title="경험치를 모으기 좋은 지역">경험치 ★</em>':'')+(z.optional?' <em class="ag-opt">'+esc(z.optional)+'</em>':'')+(cf?' <em class="ag-cf '+cf[1]+'" title="지도 도식이 실제와 맞을 가능성">도식 '+cf[0]+'</em>':'');
  var sm=D.SEED_META[z.id],sd=document.getElementById('ag-seed');
  if(sm){var s=seedOf(z.id);sd.innerHTML='<button data-s="A"'+(s==='A'?' class="on"':'')+'>'+esc(sm.aKo)+'</button><button data-s="B"'+(s==='B'?' class="on"':'')+'>'+esc(sm.bKo)+'</button>';sd.hidden=false;
   sd.querySelectorAll('button').forEach(function(b){b.onclick=function(){LS.setItem('ag_seed_'+z.id,b.getAttribute('data-s'));render()}})} else {sd.hidden=true;sd.innerHTML=''}
@@ -3980,9 +3989,14 @@ var here=-1,lastKey='';
 function pick(c){if(!c||!c.length)return null;if(c.length===1)return c[0];
  var nx=c.filter(function(z){return z.index>=cur&&!isDone(z.id)});if(nx.length)return nx[0];
  var nd=c.filter(function(z){return !isDone(z.id)});return nd.length?nd[0]:c[c.length-1]}
-window.__actZone=function(s){var nm=s.scene||'';if(!nm&&s.area&&window.__AREAS)nm=window.__AREAS[s.area]||'';
- var key=nm+'|'+(s.area||'');if((!nm&&!s.area)||key===lastKey)return;lastKey=key;
- var z=s.area?pick(Z.filter(function(q){return EX.AREA[q.id]===s.area})):null; if(!z)z=match(nm);var tabBtn=document.querySelector('.tabs button[data-t="4"]');
+window.__actZone=function(s){var chg=setChar(s.only||s.name);var nm=s.scene||'';if(!nm&&s.area&&window.__AREAS)nm=window.__AREAS[s.area]||'';
+ var key=nm+'|'+(s.area||'');if((!nm&&!s.area)||key===lastKey){if(chg)render();return}lastKey=key;
+ var zArea=s.area?pick(Z.filter(function(q){return [].concat(EX.AREA[q.id]||[]).indexOf(s.area)>=0})):null;
+ var zScene=nm?match(nm):null;
+ var z=(zScene&&(!zArea||zArea.id!==zScene.id))?zScene:(zArea||zScene);
+ window.__resolvedArea=z?([].concat(EX.AREA[z.id]||[])[0]||s.area||''):(s.area||'');
+ window.__resolvedAct=z?z.act:0;
+ var tabBtn=document.querySelector('.tabs button[data-t="4"]');
  if(!z){here=-1;if(tabBtn)tabBtn.classList.remove('cur');render();return}
  if(here>=0&&z.index>here&&Z[here])setDone(Z[here].id,true); // leaving a zone forward marks it done
  here=z.index;if(tabBtn)tabBtn.classList.add('cur');
