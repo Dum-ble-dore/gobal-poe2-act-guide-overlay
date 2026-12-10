@@ -114,7 +114,10 @@ public class OverlayCtl : NativeWindow, IDisposable {
     int opacity = 100;         // percent (start fully visible)
     bool clickThrough = false, onTop = true, hidden = false;
     NotifyIcon tray;
-    ToolStripMenuItem autoItem;
+    ToolStripMenuItem autoItem, titleItem;
+    // auto-hide title bar: clip the Edge caption off with a window region while the mouse is away; show it again on hover
+    bool titleCut = false; long titleOutSince = 0; int titleW = 0, titleH = 0;
+    [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int idx, uint dpi);
     System.Windows.Forms.Timer timer;
     string titleKey;
     string dir;
@@ -195,6 +198,9 @@ public class OverlayCtl : NativeWindow, IDisposable {
         autoItem = new ToolStripMenuItem("자동 업데이트", null, (s, e) => { bool on = !AutoUpdateOn(); SetCfg("AutoUpdate", on ? "1" : "0"); autoItem.Checked = on; Balloon(on ? "자동 업데이트를 켰습니다." : "자동 업데이트를 껐습니다."); });
         autoItem.Checked = AutoUpdateOn();
         menu.Items.Add(autoItem);
+        titleItem = new ToolStripMenuItem("제목 표시줄 자동 숨김", null, (s, e) => { bool on = !AutoTitleOn(); SetCfg("AutoHideTitle", on ? "1" : "0"); titleItem.Checked = on; if (!on) TitleShow(); });
+        titleItem.Checked = AutoTitleOn();
+        menu.Items.Add(titleItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("투명도 +10%   (Ctrl+Alt+↑)", null, (s, e) => Step(10));
         menu.Items.Add("투명도 -10%   (Ctrl+Alt+↓)", null, (s, e) => Step(-10));
@@ -722,6 +728,47 @@ public class OverlayCtl : NativeWindow, IDisposable {
         SetWindowPos(target, IntPtr.Zero, 0, 0, 0, 0, 0x0020 | 0x0001 | 0x0002 | 0x0004 | 0x0010); // FRAMECHANGED
     }
 
+    bool AutoTitleOn() { return ReadKey(CfgPath, "AutoHideTitle") != "0"; }
+    void TitleShow() {
+        if (!titleCut || target == IntPtr.Zero || !IsWindow(target)) { titleCut = false; return; }
+        try { SetWindowRgn(target, IntPtr.Zero, true); } catch { }
+        titleCut = false;
+    }
+    void TitleTick() {
+        if (target == IntPtr.Zero || !IsWindow(target) || frameless || hidden) return;
+        if (!AutoTitleOnCached()) { TitleShow(); return; }
+        IntPtr dc = DpiOn();
+        try {
+            RECT r; if (!GetWindowRect(target, out r)) return;
+            PT c; GetCursorPos(out c);
+            bool inside = c.X >= r.L && c.X < r.R && c.Y >= r.T && c.Y < r.B;
+            bool ct = clickThrough && !peek;              // click-through: never pop the title bar while playing
+            long now = DateTime.Now.Ticks / 10000;
+            int w = r.R - r.L, h = r.B - r.T;
+            if (inside && !ct) { titleOutSince = 0; if (titleCut) TitleShow(); return; }
+            if ((GetAsyncKeyState(0x01) & 0x8000) != 0) return; // still dragging/resizing
+            if (titleOutSince == 0) titleOutSince = now;
+            if (titleCut && (w != titleW || h != titleH)) titleCut = false;   // size changed: region must be rebuilt
+            if (titleCut) { RECT rb; if (GetWindowRgnBox(target, out rb) == 0) titleCut = false; }   // Edge dropped our region: put it back
+            if (titleCut || now - titleOutSince < 3000) return;
+            int cut = TitleCut(r);
+            if (cut <= 0 || cut >= h - 40) return;
+            IntPtr rgn = CreateRectRgn(0, cut, w, h);
+            if (SetWindowRgn(target, rgn, true) != 0) { titleCut = true; titleW = w; titleH = h; }
+        } catch { } finally { DpiOff(dc); }
+    }
+    bool autoTitleVal = true; long autoTitleRead = 0;
+    bool AutoTitleOnCached() { long now = DateTime.Now.Ticks / 10000; if (now - autoTitleRead > 2000) { autoTitleRead = now; autoTitleVal = AutoTitleOn(); } return autoTitleVal; }
+    int TitleCut(RECT r) {
+        uint dpi = 96; try { dpi = GetDpiForWindow(target); } catch { } if (dpi == 0) dpi = 96;
+        int ov; if (int.TryParse(ReadKey(CfgPath, "CaptionCut"), out ov) && ov > 0) return (int)(ov * dpi / 96);
+        PT o = new PT(); ClientToScreen(target, ref o);
+        int byClient = o.Y - r.T;
+        int sys = 0;
+        try { sys = GetSystemMetricsForDpi(4, dpi) + GetSystemMetricsForDpi(33, dpi) + GetSystemMetricsForDpi(92, dpi); } catch { sys = (int)(31 * dpi / 96); }
+        return byClient >= (int)(20 * dpi / 96) ? byClient : sys;   // Edge may draw its own caption inside the client area
+    }
+
     void StartDrag(int mode) {
         if (!frameless || target == IntPtr.Zero || (GetAsyncKeyState(0x01) & 0x8000) == 0) return;
         IntPtr dc = DpiOn();
@@ -740,6 +787,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
 
     void PeekTick() {
         ApplyFrame();
+        TitleTick();
         bool want = false;
         if ((clickThrough || slimMode) && peekVk != 0 && target != IntPtr.Zero && !hidden)
             want = (GetAsyncKeyState(peekVk) & 0x8000) != 0;

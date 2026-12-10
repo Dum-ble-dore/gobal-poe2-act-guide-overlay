@@ -8,3 +8,7 @@
 # AutoUpdate=0
 # 클릭 통과 중 오버레이를 잠깐 조작할 때 누르는 키 (Ctrl / Alt / Shift / None)
 # ClickKey=Ctrl
+# 마우스가 오버레이 밖에 3초 있으면 맨 위 제목 표시줄을 숨깁니다 (끄려면 0, 트레이 메뉴로도 전환)
+# AutoHideTitle=0
+# 제목 표시줄이 덜/더 잘리면 높이(px, 100% 배율 기준)를 직접 지정
+# CaptionCut=32
