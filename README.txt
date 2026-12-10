@@ -1,13 +1,14 @@
 ﻿고발 POE2 액트 가이드 오버레이 (Gobal POE2 Act Guide Overlay) 사용법
 =====================================================================
 
-준비물: Windows 10/11 (별도 설치 없음. Edge와 PowerShell은 Windows에 기본 포함)
+준비물: Windows 10/11 (별도 설치 없음. WebView2·Edge와 PowerShell은 Windows에 기본 포함)
+   - v1.8.0부터 처음 실행할 때 화면 구성 요소(Microsoft WebView2 SDK, 약 10MB)를 한 번 내려받습니다.
 
 1. 이 폴더(Gobal POE2 Act Guide Overlay) 전체를 원하는 곳에 둡니다. 예: 바탕화면
 2. "Gobal POE2 Act Guide Overlay.exe" 를 더블클릭합니다.
    - 처음 실행하면 오버레이보다 먼저 "초기 설정" 창이 뜹니다. 캐릭터 이름, 리그, 로그 파일을 확인하고 [시작]을 누르세요.
      (나중에 바꾸려면 트레이 아이콘 우클릭 → [초기 설정 다시 하기]) (start_overlay.bat 도 똑같이 실행되는 예비용입니다.)
-   - 작은 오버레이 창(Edge 앱 창)이 뜨고, 작업 표시줄 오른쪽 트레이에 아이콘이 생깁니다.
+   - 제목 표시줄 없는 오버레이 창(WebView2, 안 되면 Edge 앱 창)이 뜨고, 작업 표시줄 오른쪽 트레이에 아이콘이 생깁니다.
    - exe는 이 폴더 안의 overlay.ps1을 숨김 창으로 실행해 주는 작은 실행기입니다. 소스는 launcher_source.c 에 있습니다.
      exe를 다른 곳으로 옮기지 말고, 바탕화면에는 [마우스 우클릭 → 바로 가기 만들기]로 만든 바로가기를 두세요.
    - 서명되지 않은 exe라서 백신이 검사하거나 막을 수 있습니다. 그럴 때는 start_overlay.bat 으로 실행하면 됩니다.

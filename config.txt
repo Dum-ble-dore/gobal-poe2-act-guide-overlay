@@ -12,3 +12,5 @@
 # AutoHideTitle=0
 # 제목 표시줄이 덜/더 잘리면 높이(px, 100% 배율 기준)를 직접 지정
 # CaptionCut=32
+# 화면 창 방식: 기본은 자체 창(WebView2, 제목 표시줄 없음). 문제가 있으면 예전 Edge 창으로 되돌리기
+# Host=edge

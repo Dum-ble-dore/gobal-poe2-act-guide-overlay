@@ -1,5 +1,5 @@
 ﻿# Gobal POE2 Act Guide Overlay launcher (Windows 10/11, no install needed)
-# Opens overlay.html in an Edge app window, then keeps it always-on-top with
+# Opens overlay.html in an Edge app window (v1.8: our own borderless WebView2 window; Edge app window is the fallback), then keeps it always-on-top with
 # adjustable opacity and click-through, controlled by global hotkeys.
 #   Ctrl+Alt+Up / Down : opacity +/- 10%
 #   Ctrl+Alt+X         : click-through on/off (mouse passes to the game)
@@ -81,8 +81,17 @@ public class OverlayCtl : NativeWindow, IDisposable {
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
-    [DllImport("user32.dll")] static extern short GetAsyncKeyState(int vk);
-    bool seen = false;
+    // mouse / modifier state through the standard .NET API (no global key polling)
+    static bool LeftDown() { return (Control.MouseButtons & MouseButtons.Left) != 0; }
+    static bool ModDown(int vk) {
+        Keys k = Control.ModifierKeys;
+        if (vk == 0x11) return (k & Keys.Control) != 0;
+        if (vk == 0x12) return (k & Keys.Alt) != 0;
+        if (vk == 0x10) return (k & Keys.Shift) != 0;
+        return false;
+    }
+    bool seen = false; bool ownTarget = false;   // ownTarget: our own borderless WebView2 window (no Edge frame to cut)
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     delegate bool EnumProc(IntPtr h, IntPtr l);
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
@@ -497,7 +506,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         try {
             string js = "window.__ovState&&window.__ovState({\"level\":" + level + ",\"name\":\"" + J(charName) + "\",\"cls\":\"" + J(charClass) +
                 "\",\"t\":" + (stamp % 100000000) + ",\"log\":\"" + J(logPath) + "\",\"raw\":\"" + J(rawLine) + "\",\"area\":\"" + J(area) + "\",\"scene\":\"" + J(scene) + "\",\"alvl\":" + areaLevel + ",\"live\":1,\"note\":\"" + J(note) + "\",\"only\":\"" + J(onlyChar) + "\",\"chars\":" + CharsJson() + ",\"cfgchar\":" + (ReadKey(CfgPath, "Character") != null ? 1 : 0) + ",\"league\":\"" + J(ReadKey(CfgPath, "League")) + "\",\"op\":" + opacity + ",\"top\":" + (onTop ? 1 : 0) + ",\"ct\":" + (clickThrough ? 1 : 0) +
-                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"frameless\":" + (frameless || titleCut ? 1 : 0) + ",\"upd\":\"" + J(updPhase) + "\",\"updmsg\":\"" + J(updMsg) + "\",\"updnew\":\"" + J(updNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (updHold ? 1 : 0) + "});";
+                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"frameless\":" + (frameless || titleCut || ownTarget ? 1 : 0) + ",\"upd\":\"" + J(updPhase) + "\",\"updmsg\":\"" + J(updMsg) + "\",\"updnew\":\"" + J(updNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (updHold ? 1 : 0) + "});";
             charsDirty = false;
             byte[] data = new UTF8Encoding(false).GetBytes(js);
             string stPath = Path.Combine(dir, "state.js");
@@ -544,6 +553,8 @@ public class OverlayCtl : NativeWindow, IDisposable {
             var h = Find();
             if (h == IntPtr.Zero) return;
             target = h; seen = true;
+            try { uint pid; GetWindowThreadProcessId(h, out pid); ownTarget = pid == (uint)Process.GetCurrentProcess().Id; } catch { ownTarget = false; }
+            if (ownTarget) stateDirty = true;
             Apply();
             tray.ShowBalloonTip(2500, "Gobal POE2 Act Guide Overlay", "Ctrl+Alt+Up/Down opacity, Ctrl+Alt+X click-through", ToolTipIcon.Info);
             return;
@@ -722,6 +733,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     bool rgnCleared = false;
     void ApplyFrameCore() {
         if (target == IntPtr.Zero || !IsWindow(target)) return;
+        if (ownTarget) return;
         if (!frameless && !frameTouched) return;   // never touch the Edge frame unless asked
         frameTouched = true;
         // hide the title bar by removing the caption/size-frame styles (DPI independent)
@@ -740,7 +752,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         titleCut = false;
     }
     void TitleTick() {
-        if (target == IntPtr.Zero || !IsWindow(target) || frameless || hidden) return;
+        if (target == IntPtr.Zero || !IsWindow(target) || frameless || ownTarget || hidden) return;
         if (!AutoTitleOnCached()) { if (titleCut) { TitleShow(); stateDirty = true; } return; }
         IntPtr dc = DpiOn();
         try {
@@ -795,14 +807,14 @@ public class OverlayCtl : NativeWindow, IDisposable {
     }
 
     void StartDrag(int mode) {
-        if (!(frameless || titleCut) || target == IntPtr.Zero || (GetAsyncKeyState(0x01) & 0x8000) == 0) return;
+        if (!(frameless || titleCut || ownTarget) || target == IntPtr.Zero || !LeftDown()) return;
         IntPtr dc = DpiOn();
         try { GetCursorPos(out dragPt); GetWindowRect(target, out dragWin); } finally { DpiOff(dc); }
         dragMode = mode; dragTimer.Start();
     }
 
     void DragTick() {
-        if (dragMode == 0 || target == IntPtr.Zero || (GetAsyncKeyState(0x01) & 0x8000) == 0) { dragMode = 0; dragTimer.Stop(); ApplyFrame(); return; }
+        if (dragMode == 0 || target == IntPtr.Zero || !LeftDown()) { dragMode = 0; dragTimer.Stop(); ApplyFrame(); return; }
         IntPtr dc = DpiOn(); try {
         PT c; GetCursorPos(out c); int dx = c.X - dragPt.X, dy = c.Y - dragPt.Y;
         if (dragMode == 1) SetWindowPos(target, IntPtr.Zero, dragWin.L + dx, dragWin.T + dy, 0, 0, 0x0001 | 0x0004 | 0x0010);
@@ -815,7 +827,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         TitleTick();
         bool want = false;
         if ((clickThrough || slimMode) && peekVk != 0 && target != IntPtr.Zero && !hidden)
-            want = (GetAsyncKeyState(peekVk) & 0x8000) != 0;
+            want = ModDown(peekVk);
         if (want == peek) return;
         peek = want;
         if (target != IntPtr.Zero && IsWindow(target)) {
@@ -1264,6 +1276,133 @@ for ($__try = 1; $__try -le 3; $__try++) {
     }
 }
 
+$__hostCode = @'
+using System;
+using System.IO;
+using System.Drawing;
+using System.Diagnostics;
+using System.Windows.Forms;
+using System.Runtime.InteropServices;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+// Our own borderless window with the overlay page inside WebView2 (no Edge title bar at all).
+public class OvHost : Form {
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+    [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RC r);
+    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint f);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromRect(ref RC r, uint flags);
+    [StructLayout(LayoutKind.Sequential)] struct RC { public int L, T, R, B; }
+
+    public static string LastError = "";
+    WebView2 wv;
+    string url, udf, winFile, edgeExe, edgeArgs, logFile;
+    bool ready = false, failed = false;
+    Timer guard;
+
+    static IntPtr DpiOn() { try { return SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { return IntPtr.Zero; } }
+    static void DpiOff(IntPtr o) { if (o != IntPtr.Zero) { try { SetThreadDpiAwarenessContext(o); } catch { } } }
+
+    protected override CreateParams CreateParams {
+        get { CreateParams cp = base.CreateParams; cp.Style |= 0x00020000; return cp; }   // WS_MINIMIZEBOX: taskbar click restores
+    }
+
+    public static OvHost Start(string url, string udf, string loaderDir, string ico, string winFile, string logFile, string edgeExe, string edgeArgs) {
+        try { if (!string.IsNullOrEmpty(loaderDir)) CoreWebView2Environment.SetLoaderDllFolderPath(loaderDir); } catch (Exception ex) { LastError = "loader: " + ex.Message; }
+        string v = null;
+        try { v = CoreWebView2Environment.GetAvailableBrowserVersionString((string)null); } catch (Exception ex) { LastError = "runtime: " + ex.Message; }
+        if (string.IsNullOrEmpty(v)) { if (LastError.Length == 0) LastError = "WebView2 runtime not found"; return null; }
+        IntPtr old = DpiOn();
+        try {
+            OvHost f = new OvHost(url, udf, ico, winFile, logFile, edgeExe, edgeArgs);
+            IntPtr h = f.Handle;   // create the window (hidden) so we can size it in real pixels first
+            f.PlaceWindow(h);
+            f.Show();
+            return f;
+        } catch (Exception ex) { LastError = "form: " + ex.Message; return null; }
+        finally { DpiOff(old); }
+    }
+
+    OvHost(string url, string udf, string ico, string winFile, string logFile, string edgeExe, string edgeArgs) {
+        this.url = url; this.udf = udf; this.winFile = winFile; this.logFile = logFile; this.edgeExe = edgeExe; this.edgeArgs = edgeArgs;
+        AutoScaleMode = AutoScaleMode.None;
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        ShowInTaskbar = true;
+        BackColor = Color.FromArgb(29, 31, 35);
+        Text = "Gobal Overlay (loading)";   // the launcher looks for the page title, so it ignores us until the page is in
+        try { if (File.Exists(ico)) Icon = new Icon(ico); } catch { }
+        Location = new Point(20, 80); Size = new Size(460, 900);
+        wv = new WebView2();
+        wv.Dock = DockStyle.Fill;
+        wv.DefaultBackgroundColor = BackColor;
+        CoreWebView2CreationProperties cp = new CoreWebView2CreationProperties();
+        cp.UserDataFolder = udf;
+        wv.CreationProperties = cp;
+        wv.CoreWebView2InitializationCompleted += OnInit;
+        Controls.Add(wv);
+        Shown += (s, e) => {
+            try { wv.EnsureCoreWebView2Async(null); } catch (Exception ex) { Fail("ensure: " + ex.Message); }
+        };
+        guard = new Timer(); guard.Interval = 20000;
+        guard.Tick += (s, e) => { guard.Stop(); if (!ready) Fail("timeout: WebView2 did not start in 20 s"); };
+        guard.Start();
+        FormClosing += (s, e) => SaveBounds();
+    }
+
+    void PlaceWindow(IntPtr h) {
+        uint dpi = 96; try { dpi = GetDpiForWindow(h); } catch { } if (dpi == 0) dpi = 96;
+        int x = 20 * (int)dpi / 96, y = 80 * (int)dpi / 96, w = 460 * (int)dpi / 96, hh = 900 * (int)dpi / 96;
+        try {
+            if (File.Exists(winFile)) {
+                string[] p = File.ReadAllText(winFile).Trim().Split(',');
+                int a, b, c, d;
+                if (p.Length == 4 && int.TryParse(p[0], out a) && int.TryParse(p[1], out b) && int.TryParse(p[2], out c) && int.TryParse(p[3], out d) && c >= 200 && d >= 150) {
+                    RC r = new RC(); r.L = a; r.T = b; r.R = a + c; r.B = b + 40;
+                    if (MonitorFromRect(ref r, 0) != IntPtr.Zero) { x = a; y = b; w = c; hh = d; }   // 0 = MONITOR_DEFAULTTONULL: only if still on a screen
+                }
+            }
+        } catch { }
+        SetWindowPos(h, IntPtr.Zero, x, y, w, hh, 0x0004 | 0x0010);   // NOZORDER|NOACTIVATE
+    }
+
+    void SaveBounds() {
+        try {
+            if (!IsHandleCreated || IsZoomed(Handle) || IsIconic(Handle)) return;
+            IntPtr old = DpiOn(); RC r;
+            try { if (!GetWindowRect(Handle, out r)) return; } finally { DpiOff(old); }
+            File.WriteAllText(winFile, r.L + "," + r.T + "," + (r.R - r.L) + "," + (r.B - r.T));
+        } catch { }
+    }
+
+    void OnInit(object sender, CoreWebView2InitializationCompletedEventArgs e) {
+        if (!e.IsSuccess) { Fail("init: " + (e.InitializationException != null ? e.InitializationException.Message : "unknown")); return; }
+        try {
+            CoreWebView2 c = wv.CoreWebView2;
+            c.Settings.IsStatusBarEnabled = false;
+            c.Settings.IsZoomControlEnabled = false;
+            c.Settings.AreDefaultContextMenusEnabled = true;
+            c.DocumentTitleChanged += (s, a) => { string t = c.DocumentTitle; if (!string.IsNullOrEmpty(t) && t.IndexOf("Gobal POE2 Act Guide Overlay", StringComparison.Ordinal) >= 0) Text = t; };
+            c.NewWindowRequested += (s, a) => { a.Handled = true; try { Process.Start(a.Uri); } catch { } };
+            c.ProcessFailed += (s, a) => { try { c.Reload(); } catch { } };
+            ready = true; guard.Stop();
+            c.Navigate(url);
+        } catch (Exception ex) { Fail("setup: " + ex.Message); }
+    }
+
+    void Fail(string why) {
+        if (failed || ready && why.StartsWith("timeout")) return;
+        failed = true; LastError = why;
+        try { File.WriteAllText(logFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + " WebView2 failed, using Edge window instead\r\n" + why + "\r\n"); } catch { }
+        try { Process.Start(edgeExe, edgeArgs); } catch { }
+        try { guard.Stop(); Close(); } catch { }
+    }
+}
+'@
+
 $__createdNew = $false
 $__mutex = New-Object System.Threading.Mutex($true, 'Local\GobalPOE2ActGuideOverlay_Mutex', [ref]$__createdNew)
 if (-not $__createdNew) {
@@ -1283,10 +1422,116 @@ try {
         if (-not [SetupForm]::Run($here, $false)) { exit 0 }
     }
 
-    Start-Process -FilePath $edge -ArgumentList @(
+    $__edgeArgs = @(
         "`"--app=$url`"", "`"--user-data-dir=$profileDir`"", '--window-size=460,900',
         '--window-position=20,80', '--no-first-run', '--disable-background-mode',
         '--disable-features=Translate,msEdgeStartupBoost')
+
+    # Preferred: our own borderless window with WebView2 inside (no Edge title bar at all).
+    # Falls back to the old Edge app window if WebView2 is unavailable, or if config.txt has Host=edge.
+    $__host = $null
+    $__hostMode = ''
+    try {
+        $__cfgFile = Join-Path $here 'config.txt'
+        if (Test-Path $__cfgFile) {
+            foreach ($__ln in (Get-Content -LiteralPath $__cfgFile -Encoding UTF8)) {
+                if ($__ln -match '^\s*Host\s*=\s*(\S+)') { $__hostMode = $Matches[1].ToLower() }
+            }
+        }
+    } catch { }
+    $__wvLog = Join-Path $here 'launcher_webview2.txt'
+    if (Test-Path $__wvLog) { Remove-Item -LiteralPath $__wvLog -ErrorAction SilentlyContinue }
+    if ($__hostMode -ne 'edge') {
+        try {
+            $__arch = switch ($env:PROCESSOR_ARCHITECTURE) { 'ARM64' { 'arm64' } 'x86' { 'x86' } default { if ([Environment]::Is64BitProcess) { 'x64' } else { 'x86' } } }
+            $__appData = Join-Path $env:LOCALAPPDATA 'GobalPOE2ActOverlay'
+            $__wvDir = $null
+            foreach ($__d in @((Join-Path $here 'wv2'), (Join-Path $__appData 'wv2'))) {
+                if ((Test-Path (Join-Path $__d 'Microsoft.Web.WebView2.Core.dll')) -and (Test-Path (Join-Path $__d 'Microsoft.Web.WebView2.WinForms.dll')) -and (Test-Path (Join-Path $__d "$__arch\WebView2Loader.dll"))) { $__wvDir = $__d; break }
+            }
+            if (-not $__wvDir) {
+                # First run: fetch the WebView2 SDK files (Microsoft's NuGet package, ~10 MB) once
+                $__wvDir = Join-Path $__appData 'wv2'
+                New-Item -ItemType Directory -Force -Path $__wvDir | Out-Null
+                $__splash = $null
+                try {
+                    $__splash = New-Object System.Windows.Forms.Form
+                    $__splash.FormBorderStyle = 'None'; $__splash.StartPosition = 'CenterScreen'; $__splash.TopMost = $true
+                    $__splash.Size = New-Object System.Drawing.Size(360, 70); $__splash.BackColor = [System.Drawing.Color]::FromArgb(29, 31, 35)
+                    $__lb = New-Object System.Windows.Forms.Label
+                    $__lb.Dock = 'Fill'; $__lb.TextAlign = 'MiddleCenter'; $__lb.ForeColor = [System.Drawing.Color]::White
+                    $__lb.Text = "처음 실행 준비 중… (화면 구성 요소 내려받기, 한 번만)"
+                    $__splash.Controls.Add($__lb); $__splash.Show(); $__splash.Refresh()
+                } catch { }
+                try {
+                    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072
+                    $__pkg = Join-Path $__wvDir 'webview2.nupkg'
+                    $__got = $false
+                    foreach ($__u in @('https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2903.40',
+                                       'https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2')) {
+                        try {
+                            $__rq = [Net.HttpWebRequest]::Create($__u); $__rq.Timeout = 30000; $__rq.ReadWriteTimeout = 30000; $__rq.UserAgent = 'GobalOverlay'
+                            $__rs = $__rq.GetResponse(); $__st = $__rs.GetResponseStream(); $__fs = [IO.File]::Create($__pkg)
+                            try { $__st.CopyTo($__fs) } finally { $__fs.Close(); $__rs.Close() }
+                            $__got = $true; break
+                        } catch { Add-Content -Path $__wvLog -Value ("download " + $__u + " : " + $_.Exception.Message) -Encoding UTF8 }
+                    }
+                    if ($__got) {
+                        $__z = [IO.Compression.ZipFile]::OpenRead($__pkg)
+                        try {
+                            foreach ($__e in $__z.Entries) {
+                                $__n = $__e.FullName -replace '\\', '/'
+                                $__out = $null
+                                if ($__n -match '^lib/net4[0-9]*/(Microsoft\.Web\.WebView2\.(Core|WinForms)\.dll)$') { $__out = Join-Path $__wvDir $Matches[1] }
+                                elseif ($__n -match '^runtimes/win-(x64|x86|arm64)/native/WebView2Loader\.dll$') {
+                                    $__sub = Join-Path $__wvDir $Matches[1]; New-Item -ItemType Directory -Force -Path $__sub | Out-Null
+                                    $__out = Join-Path $__sub 'WebView2Loader.dll'
+                                }
+                                if ($__out) { [IO.Compression.ZipFileExtensions]::ExtractToFile($__e, $__out, $true) }
+                            }
+                        } finally { $__z.Dispose() }
+                        Remove-Item -LiteralPath $__pkg -ErrorAction SilentlyContinue
+                    }
+                } finally { if ($__splash) { $__splash.Close(); $__splash.Dispose() } }
+                if (-not ((Test-Path (Join-Path $__wvDir 'Microsoft.Web.WebView2.WinForms.dll')) -and (Test-Path (Join-Path $__wvDir "$__arch\WebView2Loader.dll")))) { $__wvDir = $null }
+            }
+            if ($__wvDir) {
+                $__core = Join-Path $__wvDir 'Microsoft.Web.WebView2.Core.dll'
+                $__wf = Join-Path $__wvDir 'Microsoft.Web.WebView2.WinForms.dll'
+                if (-not ('OvHost' -as [type])) {
+                    Add-Type -Path $__core
+                    Add-Type -Path $__wf
+                    Add-Type -ReferencedAssemblies @('System.Windows.Forms', 'System.Drawing', $__core, $__wf) -IgnoreWarnings -TypeDefinition $__hostCode
+                }
+                $__udf = Join-Path $__appData 'wv2data'
+                # Keep progress saved by the old Edge window (localStorage of the page)
+                $__oldLs = Join-Path $profileDir 'Default\Local Storage'
+                $__newLs = Join-Path $__udf 'EBWebView\Default\Local Storage'
+                if ((Test-Path $__oldLs) -and -not (Test-Path $__newLs)) {
+                    try {
+                        New-Item -ItemType Directory -Force -Path $__newLs | Out-Null
+                        Get-ChildItem -LiteralPath $__oldLs -Recurse -File | ForEach-Object {
+                            if ($_.Name -ne 'LOCK') {
+                                $__rel = $_.FullName.Substring($__oldLs.Length).TrimStart('\')
+                                $__dst = Join-Path $__newLs $__rel
+                                New-Item -ItemType Directory -Force -Path (Split-Path -Parent $__dst) | Out-Null
+                                try { Copy-Item -LiteralPath $_.FullName -Destination $__dst -Force } catch { }
+                            }
+                        }
+                    } catch { }
+                }
+                $__host = [OvHost]::Start($url, $__udf, (Join-Path $__wvDir $__arch), (Join-Path $here 'icon.ico'),
+                    (Join-Path $__appData 'window.txt'), $__wvLog, $edge, ($__edgeArgs -join ' '))
+                if (-not $__host) { Add-Content -Path $__wvLog -Value ("start: " + [OvHost]::LastError) -Encoding UTF8 }
+            }
+        } catch {
+            try { Add-Content -Path $__wvLog -Value ((Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + " " + ($_ | Out-String)) -Encoding UTF8 } catch { }
+            $__host = $null
+        }
+    }
+    if (-not $__host) {
+        Start-Process -FilePath $edge -ArgumentList $__edgeArgs
+    }
 
     $ctl = New-Object OverlayCtl -ArgumentList 'Gobal POE2 Act Guide Overlay', $here
     [System.Windows.Forms.Application]::Run()
