@@ -332,6 +332,34 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
 .hero h1{font-size:17px;letter-spacing:.12em}
 .hero .gname{font-size:12px;color:#e2c47c;font-weight:700;margin-top:1px}
 .hero .sub{font-size:11px}
+
+/* v1.6.6: 슬림 HUD(미니 모드) & 클릭 통과 자동 컴팩트화 + 목적지/필수 보스/영구 보상 파동(Pulse) */
+.ag-slimb{padding:3px 7px!important;font-size:11.5px!important;color:#cfc4ae;border-color:var(--line);background:#16120d;white-space:nowrap}
+.ag-slimb.on{border-color:var(--grn);color:#d9f5e3;background:linear-gradient(#2a5a3c,#12301f)}
+.rx-sub{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:1px 0 0;font-size:11.5px;color:#a99d88}
+.rx-sub .auto{font-size:11.5px;color:#cfc4ae}
+.rx-shint{font-size:10.5px;color:#8a7f6c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.slim-act{padding-bottom:8px!important}
+body.slim-act:not(.frameless) .top{display:none!important}
+body.slim-act.frameless .top{padding:0!important;box-shadow:none!important;background:transparent!important}
+body.slim-act.frameless .top::after,body.slim-act.frameless .top>:not(#wbar){display:none!important}
+body.slim-act.frameless #wbar{margin:0!important}
+body.slim-act main{padding:4px 6px}
+body.slim-act #pane4 .ag-top,body.slim-act #pane4 .ag-vbar,body.slim-act #pane4 .ag-tips,body.slim-act #pane4 .ag-dnrow,body.slim-act #ag-list,body.slim-act .keys,body.slim-act .rx,body.slim-act #rx-pan{display:none!important}
+body.slim-act .ag-card{padding:5px 6px}
+body.slim-act .ag-t b{font-size:15px}
+body.slim-act .ag-t small{font-size:10.5px}
+body.slim-act #ag-info{margin-top:5px}
+body.slim-act .ag-sec{margin:0 0 5px}
+body.slim-act .ag-sec:last-child{margin-bottom:0}
+body.slim-act .ag-sec h5{display:none}
+body.slim-act .ag-sec p{font-size:12px;line-height:1.42}
+body.slim-act .ag-rw{padding:4px 7px;font-size:11.5px;grid-template-columns:52px 1fr}
+body.slim-act .pane:not(#pane4) .sec{display:none!important}
+@keyframes agPulse{0%{transform:scale(.82);opacity:.82;stroke-width:1.45px}72%{transform:scale(2.35);opacity:0;stroke-width:.55px}100%{transform:scale(2.45);opacity:0;stroke-width:.5px}}
+#ag-map .ag-pls{fill:none;pointer-events:none;animation:agPulse 2.3s cubic-bezier(.22,.61,.36,1) infinite}
+#ag-map .ag-pls.d2{animation-delay:1.15s}
+#ag-map .ag-glow{pointer-events:none;opacity:.22}
 </style>
 </head>
 <body>
@@ -360,7 +388,7 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
 <section class="pane" id="pane4">
  <div class="ag-top"><div id="ag-acts"><button data-a="1">1막</button><button data-a="2">2막</button><button data-a="3">3막</button><button data-a="4">4막</button><button data-a="9" class="ag-oldb">(이전) 막간</button></div><label class="auto"><input type="checkbox" id="ag-follow" checked> 지역 따라가기</label></div>
  <div class="ag-card">
-  <div class="ag-h"><button id="ag-prev" title="이전 구역">◀</button><div class="ag-t"><b id="ag-name"></b><small id="ag-meta"></small></div><button id="ag-next" title="다음 구역">▶</button></div>
+  <div class="ag-h"><button id="ag-prev" title="이전 구역">◀</button><div class="ag-t"><b id="ag-name"></b><small id="ag-meta"></small></div><button id="ag-next" title="다음 구역">▶</button><button id="ag-slim" class="ag-slimb" title="슬림 HUD 전환 (Alt+S) · 상단 배너·하단 바·전체 목록을 숨기고 핵심 네비게이션과 지형도만 표시">슬림</button></div>
   <div id="ag-seed" hidden></div>
   <div class="ag-mapw"><div id="ag-map"></div>
    <div class="ag-ddw"><button id="ag-dd" title="지도에 표시할 아이콘 고르기"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.4"/><circle cx="5" cy="4" r="1.6" fill="#141416" stroke="currentColor" stroke-width="1.2"/><circle cx="11" cy="8" r="1.6" fill="#141416" stroke="currentColor" stroke-width="1.2"/><circle cx="7" cy="12" r="1.6" fill="#141416" stroke="currentColor" stroke-width="1.2"/></svg> 아이콘 <b id="ag-icn">8/8</b> <i>▴</i></button><div id="ag-ddp" hidden></div></div>
@@ -3543,7 +3571,7 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
 <circle cx="-2213" cy="-15208" r="34" fill="#2a251e" stroke="#5a4e3c" stroke-width="10"/>
 </svg></div></details>
 </section>
-<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.6.5</span></div>
+<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.6.6</span></div>
 </main>
 <div id="updbar" hidden><div class="ub-t"><b id="ub-h">업데이트</b><span id="ub-m"></span></div><div class="ub-p"><i id="ub-bar"></i></div><div class="ub-b"><button id="ub-now">지금 재시작</button><button id="ub-later">나중에</button><button id="ub-close">닫기</button></div></div>
 <div id="wgrip" title="끌어서 창 크기 조절"></div>
@@ -3554,7 +3582,8 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
   <div class="rp-b"><span id="rp-cnt">0자</span><button id="rp-cancel" hidden>취소</button><button id="rp-save">저장</button></div></div>
 </div>
 <div class="rx">
-<div class="rx-ctl"><span class="lab">투명도</span><button data-w="opdn" title="투명도 낮추기 (Ctrl+Alt+↓ 또는 Ctrl+Alt+PgDn)">−</button><span id="w-op" class="wv">—%</span><button data-w="opup" title="투명도 높이기 (Ctrl+Alt+↑ 또는 Ctrl+Alt+PgUp)">+</button><button data-w="top" id="w-top" class="tg" title="항상 위 (Ctrl+Alt+T)">항상 위</button><button data-w="ct" id="w-ct" class="tg" title="클릭 통과 (Ctrl+Alt+X). 켜면 오버레이를 클릭할 수 없으니 끌 때는 Ctrl+Alt+X 또는 트레이 메뉴를 쓰세요.">클릭 통과</button></div>
+<div class="rx-ctl"><span class="lab">투명도</span><button data-w="opdn" title="투명도 낮추기 (Ctrl+Alt+↓ 또는 Ctrl+Alt+PgDn)">−</button><span id="w-op" class="wv">—%</span><button data-w="opup" title="투명도 높이기 (Ctrl+Alt+↑ 또는 Ctrl+Alt+PgUp)">+</button><button data-w="top" id="w-top" class="tg" title="항상 위 (Ctrl+Alt+T)">항상 위</button><button data-w="ct" id="w-ct" class="tg" title="클릭 통과 (Ctrl+Alt+X). 켜면 오버레이를 클릭할 수 없으니 끌 때는 Ctrl+Alt+X 또는 트레이 메뉴를 쓰세요.">클릭 통과</button><button id="w-slim" class="tg" title="슬림 HUD 미니 모드 켜기/끄기 (Alt+S)">슬림 HUD</button></div>
+<div class="rx-sub"><label class="auto" title="클릭 통과(Ctrl+Alt+X) 활성화 시 자동으로 슬림 HUD로 전환하며, Peek 키(기본 Ctrl)를 누르는 동안 전체 조작 UI를 일시 표시합니다."><input type="checkbox" id="w-autoslim" checked> 클릭 통과 시 자동 슬림</label><span class="rx-shint">Alt+S 슬림 전환 · Peek 키 누르면 전체 UI 표시</span></div>
 <div id="w-keys" class="wkeys">단축키: Ctrl+Alt+↑/↓(또는 PgUp/PgDn) 투명도 · Ctrl+Alt+X 클릭 통과 · Ctrl+Alt+T 항상 위 · Ctrl+Alt+H 숨기기</div>
 <div class="rx-rg"><span class="lab">정규식</span><select id="rx-sel" title="저장한 정규식 고르기"></select><button id="rx-copy" class="rxc">복사</button><button id="rx-man" class="rxm" title="정규식 메모장 열기 (추가·수정·삭제)">📝</button><button id="updbtn" class="upd" title="업데이트 확인">⟳</button></div>
 </div>
@@ -3622,11 +3651,48 @@ function sendCmd(c,arg){
  document.title=BASET+' #cmd='+c+(arg!=null?':'+encodeURIComponent(arg):'')+'@'+Date.now(); clearTimeout(cmdT); cmdT=setTimeout(function(){document.title=BASET},3000); return true}
 cfg.querySelectorAll('[data-cmd]').forEach(function(b){b.onclick=function(){var c=b.getAttribute('data-cmd');if(sendCmd(c))note(c==='picklog'?'파일 선택 창을 여는 중… (안 보이면 Alt+Tab)':'로그 파일을 다시 찾는 중…')}});
 function bindW(){document.querySelectorAll('[data-w]').forEach(function(b){b.onclick=function(e){e.preventDefault();var w=b.getAttribute('data-w');
- if(sendCmd(w)&&(w==='top'||w==='ct')){b.classList.toggle('on');b.setAttribute('data-pend',Date.now())}}})}
+ if(sendCmd(w)&&(w==='top'||w==='ct')){b.classList.toggle('on');b.setAttribute('data-pend',Date.now());if(w==='ct'){ctState=b.classList.contains('on');syncSlimUI()}}}})}
 bindW();
 // keep the page bottom clear of the fixed bar, whatever its height
-var RX=document.querySelector('.rx');function padFix(){document.body.style.paddingBottom=(RX.offsetHeight+14)+'px'}
-window.addEventListener('resize',padFix);setTimeout(padFix,50);if(window.ResizeObserver)new ResizeObserver(padFix).observe(RX);
+var RX=document.querySelector('.rx');
+var slimManual=LS.getItem('ov_slim')==='1', autoSlim=LS.getItem('ov_autoslim')!=='0', ctState=false, launcherPeek=false, jsPeek=false, curPeekKey='Ctrl', lastSentSlim=-1;
+function isSlimActive(){var want=slimManual||(autoSlim&&ctState);return want&&!(launcherPeek||jsPeek)}
+function padFix(){document.body.style.paddingBottom=document.body.classList.contains('slim-act')?'8px':((RX.offsetHeight||96)+14)+'px'}
+function syncSlimUI(){
+ var want=slimManual||(autoSlim&&ctState), act=want&&!(launcherPeek||jsPeek);
+ document.body.classList.toggle('slim-act',act);
+ document.body.classList.toggle('peek',!!(launcherPeek||jsPeek));
+ var ws=document.getElementById('w-slim'), as=document.getElementById('ag-slim'), wa=document.getElementById('w-autoslim');
+ if(ws)ws.classList.toggle('on',slimManual);
+ if(wa)wa.checked=autoSlim;
+ if(as){
+  var autoNow=!slimManual&&autoSlim&&ctState;
+  as.classList.toggle('on',want);
+  as.textContent=autoNow?'자동슬림':(slimManual?'슬림 ✓':'슬림');
+ }
+ var needLauncherSlim=slimManual?1:0;
+ if(gotState&&needLauncherSlim!==lastSentSlim){lastSentSlim=needLauncherSlim;sendCmd('slim',String(needLauncherSlim))}
+ padFix();
+}
+function toggleManualSlim(){
+ if(!slimManual&&autoSlim&&ctState){autoSlim=false;LS.setItem('ov_autoslim','0');slimManual=false;LS.setItem('ov_slim','0')}
+ else{slimManual=!slimManual;LS.setItem('ov_slim',slimManual?'1':'0')}
+ syncSlimUI();
+}
+var btnWSlim=document.getElementById('w-slim'), btnAgSlim=document.getElementById('ag-slim'), chkAutoSlim=document.getElementById('w-autoslim');
+if(btnWSlim)btnWSlim.onclick=function(e){e.preventDefault();toggleManualSlim()};
+if(btnAgSlim)btnAgSlim.onclick=function(e){e.preventDefault();toggleManualSlim()};
+if(chkAutoSlim){chkAutoSlim.checked=autoSlim;chkAutoSlim.onchange=function(){autoSlim=chkAutoSlim.checked;LS.setItem('ov_autoslim',autoSlim?'1':'0');syncSlimUI()}}
+function matchPeekKey(e){var pk=(curPeekKey||'Ctrl').toLowerCase();return (pk==='ctrl'&&e.key==='Control')||(pk==='alt'&&e.key==='Alt')||(pk==='shift'&&e.key==='Shift')}
+window.addEventListener('keydown',function(e){
+ if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==='s'||e.key==='S'||e.code==='KeyS')){
+  var tg=e.target&&e.target.tagName;if(tg!=='INPUT'&&tg!=='TEXTAREA'){e.preventDefault();toggleManualSlim();return}
+ }
+ if((slimManual||(autoSlim&&ctState))&&matchPeekKey(e)&&!jsPeek){jsPeek=true;syncSlimUI()}
+});
+window.addEventListener('keyup',function(e){if(jsPeek&&matchPeekKey(e)){jsPeek=false;syncSlimUI()}});
+window.addEventListener('blur',function(){if(jsPeek){jsPeek=false;syncSlimUI()}});
+window.addEventListener('resize',padFix);setTimeout(function(){syncSlimUI();padFix()},50);if(window.ResizeObserver)new ResizeObserver(padFix).observe(RX);
 function updRender(s){var b=document.getElementById('updbar');var ph=s.upd||'';if(!ph){b.hidden=true;return}b.hidden=false;
  b.className=(ph==='err'?'err':'')+(ph==='check'||ph==='apply'||(ph==='down'&&!/[0-9]+%/.test(s.updmsg||''))?' busy':'');
  var h={check:'업데이트 확인 중',down:'업데이트 내려받는 중',apply:'업데이트 적용 중',ready:'업데이트 준비 완료',err:'업데이트 실패'}[ph]||'업데이트';
@@ -3640,11 +3706,12 @@ document.getElementById('ub-later').onclick=function(){sendCmd('later')};
 document.getElementById('ub-close').onclick=function(){sendCmd('updclose');document.getElementById('updbar').hidden=true};
 function winRender(s){if(s.op==null)return; document.getElementById('w-op').textContent=s.op+'%';
  ['w-top','w-ct'].forEach(function(id,i){var b=document.getElementById(id),p=+(b.getAttribute('data-pend')||0);if(Date.now()-p>2500)b.classList.toggle('on',!!(i?s.ct:s.top))});
+ ctState=!!s.ct; launcherPeek=!!s.peek; if(s.peekkey!=null)curPeekKey=s.peekkey;
  var k=document.getElementById('w-keys'), warn='';
  if(s.hkfail)warn+='등록 실패한 단축키: '+s.hkfail+' (다른 프로그램이 사용 중) · 위 버튼이나 트레이 메뉴를 쓰세요. ';
  if(s.gameadmin&&!s.admin)warn+='게임이 관리자 권한으로 실행 중입니다. 단축키가 안 들으면 여기를 눌러 [관리자 권한으로 다시 실행]하세요.';
- document.body.classList.toggle('peek',!!s.peek); document.body.classList.toggle('frameless',!!s.frameless);
- var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.6.5 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.6.5'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
+ document.body.classList.toggle('frameless',!!s.frameless); syncSlimUI();
+ var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.6.6 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.6.6'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
  var pk=s.peekkey||'';
  k.onclick=(s.gameadmin&&!s.admin)?function(){sendCmd('admin')}:null; k.style.cursor=(s.gameadmin&&!s.admin)?'pointer':'';
  if(warn){k.textContent=warn;k.classList.add('warn')}
@@ -3712,7 +3779,7 @@ window.__ovState=function(s){if(!s)return; if(s.live)gotState=true; lastS=s; if(
   if(up){var st=stageOf(s.level),b=document.querySelector('.trk[data-stage="'+st+'"]');if(b){b.classList.remove('flash');void b.offsetWidth;b.classList.add('flash')}
    msg('레벨업! Lv '+s.level+' · 다음 노드를 찍고 [찍음]을 누르세요')} else msg('로그 연결됨')}};
 var cur=null;function poll(){var sc=document.createElement('script');sc.src='state.js?'+Date.now();sc.onload=sc.onerror=function(){if(cur&&cur.parentNode)cur.parentNode.removeChild(cur);cur=sc};document.body.appendChild(sc)}
-show('4',false); poll(); setInterval(poll,2000);
+show('4',false); poll(); setInterval(poll,400);
 })();
 </script>
 <script>
@@ -3763,10 +3830,12 @@ function terrain(raw,b){if(L.measure){var n=String(raw).trim().split(/[\s,]+/).m
 function pit(raw){var id='agp'+(uid++),top=projPts(raw);if(FLAT){L.pit.push('<polygon points="'+top+'" fill="#131315" stroke="#58585c" stroke-width="1"/>');return}
  L.pit.push('<clipPath id="'+id+'"><polygon points="'+top+'"/></clipPath><polygon points="'+top+'" fill="#2a2018"/><polygon points="'+projPts(raw,5)+'" fill="#040303" clip-path="url(#'+id+')"/><polygon points="'+top+'" fill="none" stroke="#000" stroke-width="1.2"/>')}
 function label(gx,gy,above,t,color,border,ay){var fs=9.2,w=Math.max(26,tw(t,fs)),h=fs+6;if(FLAT){if(SHOW.label===0)return;fs=8.6;w=tw(t,fs)-4;h=12;L.label.push({x:gx+w/2+8,y:gy-9,w:w,h:h,t:t,c:color||'#ff9a4a',b:border||'#ff9a4a',ax:null,ay:null,cat:L.cat});return}L.label.push({x:gx,y:above?gy-30-h/2:gy+12+h/2,w:w,h:h,t:t,c:color||'#f4ead2',b:border||'#8a6a2a',ax:gx,ay:ay})}
-function pin(x,y,lbl,dy,inner,color,lc){if(L.measure){T(x,y);return}if(!SHOW[L.cat])return;var g=P(x,y),X=f1(g[0]),Y=f1(g[1]),iy=f1(g[1]-15);
- if(FLAT){var fi=FICON[L.cat](L.wp,L.perm),c=fi[1];L.pin.push({y:g[1],x:g[0],iy:g[1]-fi[2],s:'<g transform="translate('+X+' '+Y+')">'+fi[0]+'</g>'});if(lbl)label(g[0],g[1]-fi[2]+9,0,lbl,fi[3]);return}
+function pin(x,y,lbl,dy,inner,color,lc){var pls=L.pulse;L.pulse=null;if(L.measure){T(x,y);return}if(!SHOW[L.cat])return;var g=P(x,y),X=f1(g[0]),Y=f1(g[1]),iy=f1(g[1]-15);
+ if(FLAT){var fi=FICON[L.cat](L.wp,L.perm),c=fi[1],py=-(fi[2]>=8?8.2:fi[2]),pl=pls?'<g transform="translate(0 '+f1(py)+')"><circle class="ag-glow" r="6.4" fill="'+pls+'"/><circle class="ag-pls" r="5" stroke="'+pls+'"/><circle class="ag-pls d2" r="5" stroke="'+pls+'"/></g>':'';
+  L.pin.push({y:g[1],x:g[0],iy:g[1]-fi[2],s:'<g transform="translate('+X+' '+Y+')">'+pl+fi[0]+'</g>'});if(lbl)label(g[0],g[1]-fi[2]+9,0,lbl,fi[3]);return}
+ var pl3=pls?'<circle class="ag-glow" r="8.2" fill="'+pls+'"/><circle class="ag-pls" r="6.6" stroke="'+pls+'"/><circle class="ag-pls d2" r="6.6" stroke="'+pls+'"/>':'';
  L.pin.push({y:g[1],x:g[0],iy:g[1]-15,s:'<g><ellipse cx="'+X+'" cy="'+Y+'" rx="7" ry="2.6" fill="#000" opacity=".6"/><line x1="'+X+'" y1="'+Y+'" x2="'+X+'" y2="'+(iy+5)+'" stroke="'+color+'" stroke-width="1.6" opacity=".9"/><circle cx="'+X+'" cy="'+Y+'" r="1.6" fill="'+color+'"/>'+
-  '<g transform="translate('+X+' '+iy+') scale(1.55)">'+inner+'</g></g>'});
+  '<g transform="translate('+X+' '+iy+') scale(1.55)">'+pl3+inner+'</g></g>'});
  if(lbl)label(g[0],g[1],dy<0,lbl,lc||color,color,g[1]-15)}
 
 var DROP=function(f,st,glyph){return '<ellipse cy=".6" rx="3.2" ry="1.2" fill="#000" opacity=".55"/><path d="M0 0C-1.2-2.6-4.6-5.2-4.6-8.6A4.6 4.6 0 1 1 4.6-8.6C4.6-5.2 1.2-2.6 0 0Z" fill="'+f+'" stroke="'+st+'" stroke-width=".9"/><path d="M-2.6-10.6A3 3 0 0 1 1.4-12.4" fill="none" stroke="#fff" stroke-width=".8" opacity=".45" stroke-linecap="round"/><g transform="translate(0 -8.6)">'+glyph+'</g>'};
@@ -3798,12 +3867,17 @@ var S={
  start:function(x,y,l,dy){L.cat='start';if(l==null)l='입구';if(dy==null)dy=-14;var wp=/거점|포탈|마을|카라반|선착장|WP|Town|Portal|Caravan|Dock|Camp/i.test(l);L.wp=wp;
   pin(x,y,l,dy,DISC('#0f2a12','#58d36b',wp?'<polygon points="0,-3.8 2.6,0 0,3.8 -2.6,0" fill="#e4ffe8"/>':'<path d="M-1.6 3.4V-3.4L2.8 -1.6L-1.6 0.2" fill="#e4ffe8" stroke="#e4ffe8" stroke-width=".7" stroke-linejoin="round"/>'),'#58d36b','#c9f5cf');return ''},
  exit:function(x,y,l,dy){L.cat='exit';if(l==null)l='출구';if(dy==null)dy=14;
+  if(L.noPulse){L.noPulse=0;L.pulse=null}else if(l!=='')L.pulse='#ff9a4a';
   pin(x,y,l,dy,DISC('#2b1c04','#ffb53c','<path d="M-2.8 3.2V0A2.8 2.8 0 0 1 2.8 0V3.2Z" fill="#fff1c9"/><circle cx="1.2" cy="1.4" r=".5" fill="#2b1c04"/>'),'#ffb53c','#ffe2a8');return ''},
  hint:function(x,y,l,dy){L.cat='hint';if(l==null)l='힌트';if(dy==null)dy=-14;
+  if(/\+2|\+5%|\+10%|렌리 작업장|타호아|타살리오|나마후/i.test(l))L.pulse='#ffd54a';
   pin(x,y,l,dy,DISC('#262219','#f1ead6','<rect x="-.8" y="-3.6" width="1.6" height="4.6" rx=".7" fill="#fff8e6"/><circle cy="2.7" r=".95" fill="#fff8e6"/>'),'#f1ead6','#fff8e6');return ''},
- boss:function(x,y,l,dy){L.cat='boss';if(l==null)l='보스';if(!L.measure){var bn=String(l).replace(/[(（].*$/,'').trim();if(bn.length>=2&&bn!=='보스')BN.push(bn)}if(dy==null)dy=14;var perm=/\+2|\+10%|\+20|\+30|재련|지느러미|모루|전직|패시브|정신력|냉저|화저|생명|여신|까마귀종|오로크 독|이그나그두크/i.test(l);L.perm=perm;
+ boss:function(x,y,l,dy){L.cat='boss';if(l==null)l='보스';if(!L.measure){var bn=String(l).replace(/[(（].*$/,'').trim();if(bn.length>=2&&bn!=='보스')BN.push(bn)}if(dy==null)dy=14;var perm=/\+2|\+10%|\+20|\+30|재련|지느러미|모루|전직|패시브|정신력|냉저|화저|생명|여신|까마귀종|오로크 독|이그나그두크|양초|베이라|검은턱|메크툴|옴니포비아|백색 괴수/i.test(l);L.perm=perm;
+  var optB=/에르빅|발바라|뿌리준설자/i.test(l);
+  L.pulse=perm?'#ffd54a':(optB?null:'#ff6b5a');
   pin(x,y,l,dy,(perm?'<circle r="8.6" fill="none" stroke="#ffd54a" stroke-width=".9" stroke-dasharray="2 1.4"/>':'')+DISC('#3a0b06','#ff5a3c','<circle cy="-.8" r="2.6" fill="#ffd9cf"/><rect x="-1.5" y="1.2" width="3" height="1.7" rx=".5" fill="#ffd9cf"/><circle cx="-1" cy="-.9" r=".7" fill="#3a0d08"/><circle cx="1" cy="-.9" r=".7" fill="#3a0d08"/>'),'#ff5a3c',perm?'#ffe08a':'#ffc9bc');return ''},
- reward:function(x,y,l,dy){L.cat='reward';if(l==null)l='보상';if(dy==null)dy=14;var season=/시즌|쥬얼러★/i.test(l),perm=!season&&/\+1|\+2|\+5%|\+10%|\+20|\+30%|유물 제단|패시브|오로크 독|모루/i.test(l);L.perm=perm;
+ reward:function(x,y,l,dy){L.cat='reward';if(l==null)l='보상';if(dy==null)dy=14;var season=/시즌|쥬얼러★/i.test(l),perm=!season&&/\+1|\+2|\+5%|\+10%|\+20|\+30%|유물 제단|패시브|오로크 독|모루|피의 제단|우나 오두막|쓰러진 데카라|마지막 편지|등대\[6\/6\]|지도\s*조각|지도\[/i.test(l);L.perm=perm;
+  L.pulse=season?'#8fd14f':(perm?'#ffd54a':null);
   var c=season?'#8fd14f':(perm?'#ffd54a':'#d0893f'),f=season?'#142409':(perm?'#2e2204':'#2a1607');
   var gl=perm?'<polygon points="0,-3.6 1.05,-1.1 3.6,-1 1.6,.7 2.2,3.3 0,1.9 -2.2,3.3 -1.6,.7 -3.6,-1 -1.05,-1.1" fill="'+c+'"/>':'<rect x="-3.2" y="-1" width="6.4" height="4" rx=".6" fill="'+c+'"/><path d="M-3.2 -1V-1.6A3.2 2 0 0 1 3.2 -1.6V-1Z" fill="'+c+'" opacity=".8"/><rect x="-.6" y="-.4" width="1.2" height="1.6" fill="'+f+'"/>';
   pin(x,y,l,dy,DISC(f,c,gl),c);return ''},
@@ -3869,11 +3943,26 @@ function terDraw(t,dir,rec,sb){return function(){L.terr=1;if(dir)L.dir=dir;
   if((k==='exit'||k==='start')&&n&&names.some(function(x){return x&&(x.indexOf(n)>=0||n.indexOf(x)>=0)}))return;
   if(k==='boss'&&bossIx.length){var best=-1,bd=1e9;bossIx.forEach(function(ix){var m=t.m[ix],d=Math.hypot(m[2]-p[0],m[3]-p[1]);if(!over[ix]&&d<bd){bd=d;best=ix}});if(best>=0){over[best]=l;return}}
   extra.push([k,p[0],p[1],l])});
+ var curZ=Z[cur],prevK=cur>0?nk(Z[cur-1].name):'',fwdK=[];
+ (rec||[]).forEach(function(r){if(r[0]==='exit'&&r[3]){var ek=nk(String(r[3]).replace(/^.*→/,''));if(ek.length>=2)fwdK.push(ek)}});
+ for(var fi=cur+1;fi<Math.min(Z.length,cur+5);fi++){var fk=nk(Z[fi].name);if(fk.length>=2)fwdK.push(fk);(D.ALIASES[Z[fi].id]||[]).forEach(function(al){var ak=nk(al);if(ak.length>=2)fwdK.push(ak)})}
+ var hasFwdMatch=t.m.some(function(m){if(m[1]!=='t'||m[0]==='지역 이동')return false;var mk=nk(m[0]);return mk&&fwdK.some(function(x){return mk.indexOf(x)>=0||x.indexOf(mk)>=0})});
  t.m.forEach(function(m,ix){var x=m[2],y=m[3],l=m[0];
-  if(m[1]==='t')S.exit(x,y,l==='지역 이동'?'':l);
+  if(m[1]==='t'){
+   if(l==='지역 이동'){L.noPulse=1;S.exit(x,y,'')}
+   else{
+    var mk=nk(l),isFwd=mk&&fwdK.some(function(x){return mk.indexOf(x)>=0||x.indexOf(mk)>=0}),isPrev=!isFwd&&prevK&&mk&&(mk.indexOf(prevK)>=0||prevK.indexOf(mk)>=0);
+    if((hasFwdMatch&&!isFwd)||isPrev)L.noPulse=1;
+    S.exit(x,y,l);
+   }
+  }
   else if(m[1]==='w')S.start(x,y,'거점');
   else if(m[1]==='p')S.start(x,y,'포탈');
-  else if(m[1]==='b')S.boss(x,y,over[ix]||l);
+  else if(m[1]==='b'){
+   var bl=over[ix]||l;
+   if(!over[ix]&&curZ&&curZ.perm&&bossIx.length===1)bl=bl+' ('+curZ.permShort+')';
+   S.boss(x,y,bl);
+  }
   else if(m[1]==='c'){L.cat='cp';pin(x,y,'',0)}
   else{L.cat='npc';pin(x,y,l,0)}});
  extra.forEach(function(r){var k=r[0];if(k==='tag')S.tag(r[1],r[2],r[3]);else if(k==='start'||k==='exit')S.tag(r[1],r[2],r[3]);else S[k](r[1],r[2],r[3])})}}

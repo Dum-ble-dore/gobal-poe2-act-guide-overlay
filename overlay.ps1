@@ -139,7 +139,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     string note = "";
     string hkFail = "";
     string verText = "?";
-    bool peek = false; int peekVk = 0x11; string peekName = "Ctrl";
+    bool peek = false, slimMode = false; int peekVk = 0x11; string peekName = "Ctrl";
     System.Windows.Forms.Timer peekTimer;
     bool isAdmin = false, gameAdmin = false, adminWarned = false;
     bool charsDirty = false;
@@ -633,6 +633,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
             case "resize": StartDrag(2); break;
             case "min": if (target != IntPtr.Zero) ShowWindow(target, 6); break;
             case "quit": Quit(); break;
+            case "slim": slimMode = m.Groups["a"].Success && m.Groups["a"].Value == "1"; break;
             case "char": {
                 string n = m.Groups["a"].Success ? Uri.UnescapeDataString(m.Groups["a"].Value).Trim() : "";
                 SetCfg("Character", n);
@@ -706,7 +707,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     void PeekTick() {
         ApplyFrame();
         bool want = false;
-        if (clickThrough && peekVk != 0 && target != IntPtr.Zero && !hidden)
+        if ((clickThrough || slimMode) && peekVk != 0 && target != IntPtr.Zero && !hidden)
             want = (GetAsyncKeyState(peekVk) & 0x8000) != 0;
         if (want == peek) return;
         peek = want;
