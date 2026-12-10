@@ -106,6 +106,20 @@ public class OverlayCtl : NativeWindow, IDisposable {
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr h, ref PT p);
     [DllImport("user32.dll")] static extern bool GetCursorPos(out PT p);
     [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+    string rgnCur = "0";   // auto-hide: window clipped to the guide card ("l x t x r x b x radius" in window pixels), "0" = whole window
+    void SetCardRegion(string a) {
+        if (target == IntPtr.Zero || !IsWindow(target) || !ownTarget) { rgnCur = "0"; return; }
+        string[] v = (a ?? "").Split('x'); int l, t, r, b, rd;
+        if (v.Length == 5 && int.TryParse(v[0], out l) && int.TryParse(v[1], out t) && int.TryParse(v[2], out r) && int.TryParse(v[3], out b) && int.TryParse(v[4], out rd) && r - l > 40 && b - t > 40) {
+            IntPtr g = CreateRoundRectRgn(l, t, r + 1, b + 1, rd, rd);
+            if (g != IntPtr.Zero && SetWindowRgn(target, g, true) != 0) rgnCur = a;
+        } else {
+            try { SetWindowRgn(target, IntPtr.Zero, true); } catch { }
+            rgnCur = "0";
+        }
+        stateDirty = true;
+    }
     [DllImport("gdi32.dll")] static extern IntPtr CreateRectRgn(int l, int t, int r, int b);
     [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
@@ -219,7 +233,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         menu.Items.Add("클릭 통과 켜기/끄기   (Ctrl+Alt+X)", null, (s, e) => { clickThrough = !clickThrough; Apply(); });
         menu.Items.Add("항상 위 켜기/끄기   (Ctrl+Alt+T)", null, (s, e) => { onTop = !onTop; Apply(); });
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("창 위치 초기화", null, (s, e) => { if (target != IntPtr.Zero) SetWindowPos(target, IntPtr.Zero, 80, 80, 0, 0, 0x0001 | 0x0004 | 0x0010); });
+        menu.Items.Add("창 위치 초기화", null, (s, e) => { SetCardRegion("0"); if (target != IntPtr.Zero) SetWindowPos(target, IntPtr.Zero, 80, 80, 0, 0, 0x0001 | 0x0004 | 0x0010); });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("관리자 권한으로 다시 실행", null, (s, e) => RestartAsAdmin());
         menu.Items.Add("종료   (Ctrl+Alt+Q)", null, (s, e) => Quit());
@@ -506,7 +520,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         try {
             string js = "window.__ovState&&window.__ovState({\"level\":" + level + ",\"name\":\"" + J(charName) + "\",\"cls\":\"" + J(charClass) +
                 "\",\"t\":" + (stamp % 100000000) + ",\"log\":\"" + J(logPath) + "\",\"raw\":\"" + J(rawLine) + "\",\"area\":\"" + J(area) + "\",\"scene\":\"" + J(scene) + "\",\"alvl\":" + areaLevel + ",\"live\":1,\"note\":\"" + J(note) + "\",\"only\":\"" + J(onlyChar) + "\",\"chars\":" + CharsJson() + ",\"cfgchar\":" + (ReadKey(CfgPath, "Character") != null ? 1 : 0) + ",\"league\":\"" + J(ReadKey(CfgPath, "League")) + "\",\"op\":" + opacity + ",\"top\":" + (onTop ? 1 : 0) + ",\"ct\":" + (clickThrough ? 1 : 0) +
-                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"frameless\":" + (frameless || titleCut || ownTarget ? 1 : 0) + ",\"host\":" + (ownTarget ? 1 : 0) + ",\"upd\":\"" + J(updPhase) + "\",\"updmsg\":\"" + J(updMsg) + "\",\"updnew\":\"" + J(updNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (updHold ? 1 : 0) + "});";
+                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"frameless\":" + (frameless || titleCut || ownTarget ? 1 : 0) + ",\"host\":" + (ownTarget ? 1 : 0) + ",\"rgn\":\"" + J(rgnCur) + "\",\"upd\":\"" + J(updPhase) + "\",\"updmsg\":\"" + J(updMsg) + "\",\"updnew\":\"" + J(updNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (updHold ? 1 : 0) + "});";
             charsDirty = false;
             byte[] data = new UTF8Encoding(false).GetBytes(js);
             string stPath = Path.Combine(dir, "state.js");
@@ -562,11 +576,9 @@ public class OverlayCtl : NativeWindow, IDisposable {
         if (onTop && !hidden) SetWindowPos(target, TOPMOST, 0, 0, 0, 0, SWP_FLAGS);
     }
 
-    // our own window keeps a colour key (RGB 1,0,1) so the empty page background can be fully see-through
     void SetAlpha(byte a) {
         if (target == IntPtr.Zero) return;
-        if (ownTarget) SetLayeredWindowAttributes(target, 0x010001, a, 0x3);
-        else SetLayeredWindowAttributes(target, 0, a, 0x2);
+        SetLayeredWindowAttributes(target, 0, a, 0x2);
     }
 
     void Step(int d) { opacity = Math.Max(20, Math.Min(100, opacity + d)); Apply(); }
@@ -660,6 +672,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
             case "drag": StartDrag(1); break;
             case "resize": StartDrag(2); break;
             case "min": if (target != IntPtr.Zero) ShowWindow(target, 6); break;
+            case "rgn": SetCardRegion(m.Groups["a"].Success ? Uri.UnescapeDataString(m.Groups["a"].Value) : "0"); break;
             case "max": if (target != IntPtr.Zero) ShowWindow(target, IsZoomed(target) ? 9 : 3); break;
             case "vp": { string va = m.Groups["a"].Success ? m.Groups["a"].Value : ""; string[] vs = va.Split('x'); int a1, a2; if (vs.Length == 2 && int.TryParse(vs[0], out a1) && int.TryParse(vs[1], out a2) && a1 > 50 && a2 > 50) { vpW = a1; vpH = a2; titleCut = false; } break; }
             case "quit": Quit(); break;
@@ -1339,14 +1352,13 @@ public class OvHost : Form {
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = true;
-        BackColor = Color.FromArgb(1, 0, 1);   // colour key: page areas left transparent show the game behind
-        TransparencyKey = BackColor;
+        BackColor = Color.FromArgb(29, 31, 35);
         Text = "Gobal Overlay (loading)";   // the launcher looks for the page title, so it ignores us until the page is in
         try { if (File.Exists(ico)) Icon = new Icon(ico); } catch { }
         Location = new Point(20, 80); Size = new Size(460, 900);
         wv = new WebView2();
         wv.Dock = DockStyle.Fill;
-        wv.DefaultBackgroundColor = Color.Transparent;
+        wv.DefaultBackgroundColor = BackColor;
         CoreWebView2CreationProperties cp = new CoreWebView2CreationProperties();
         cp.UserDataFolder = udf;
         wv.CreationProperties = cp;
