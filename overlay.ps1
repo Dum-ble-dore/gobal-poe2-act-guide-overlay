@@ -139,6 +139,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     string note = "";
     string hkFail = "";
     string verText = "?";
+    bool slimSized = false; int fullH = 0;
     bool peek = false, slimMode = false; int peekVk = 0x11; string peekName = "Ctrl";
     System.Windows.Forms.Timer peekTimer;
     bool isAdmin = false, gameAdmin = false, adminWarned = false;
@@ -633,7 +634,14 @@ public class OverlayCtl : NativeWindow, IDisposable {
             case "resize": StartDrag(2); break;
             case "min": if (target != IntPtr.Zero) ShowWindow(target, 6); break;
             case "quit": Quit(); break;
-            case "slim": slimMode = m.Groups["a"].Success && m.Groups["a"].Value == "1"; break;
+            case "slim": {
+                string sa = m.Groups["a"].Success ? m.Groups["a"].Value : "0";
+                string[] sp = sa.Split('x');
+                int sdh = 0; if (sp.Length > 1) int.TryParse(sp[1], out sdh);
+                slimMode = sp[0] == "1";
+                SlimSize(slimMode, sdh);
+                break;
+            }
             case "char": {
                 string n = m.Groups["a"].Success ? Uri.UnescapeDataString(m.Groups["a"].Value).Trim() : "";
                 SetCfg("Character", n);
@@ -659,6 +667,32 @@ public class OverlayCtl : NativeWindow, IDisposable {
             sb.Append("{\"n\":\"" + J(chars[i][0]) + "\",\"c\":\"" + J(chars[i][1]) + "\",\"l\":" + chars[i][2] + "}");
         }
         return sb.Append(']').ToString();
+    }
+
+    // Slim HUD: shrink the window to the page content, and give the old height back afterwards.
+    void SlimSize(bool on, int dh) {
+        if (target == IntPtr.Zero || !IsWindow(target)) return;
+        IntPtr dc = DpiOn();
+        try {
+            RECT r; if (!GetWindowRect(target, out r)) return;
+            int w = r.Right - r.Left, h = r.Bottom - r.Top, ch;
+            if (on) {
+                if (dh == 0) return;
+                int nh = Math.Max(180, h + dh);
+                if (!slimSized) {
+                    if (h > nh + 40) { fullH = h; SetCfg("FullHeight", h.ToString()); }
+                    else if (int.TryParse(ReadKey(CfgPath, "FullHeight"), out ch) && ch > nh) fullH = ch;
+                    slimSized = true;
+                }
+                SetWindowPos(target, IntPtr.Zero, 0, 0, w, nh, 0x0002 | 0x0004 | 0x0010);
+            } else {
+                int th = fullH;
+                if (th <= 0 && int.TryParse(ReadKey(CfgPath, "FullHeight"), out ch)) th = ch;
+                if (th > h) SetWindowPos(target, IntPtr.Zero, 0, 0, w, th, 0x0002 | 0x0004 | 0x0010);
+                slimSized = false; fullH = 0;
+                SetCfg("FullHeight", "");
+            }
+        } catch { } finally { DpiOff(dc); }
     }
 
     // While click-through is on, holding the "peek" key makes the overlay clickable for a moment.
