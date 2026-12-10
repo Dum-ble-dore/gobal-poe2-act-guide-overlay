@@ -119,6 +119,8 @@ public class OverlayCtl : NativeWindow, IDisposable {
     bool titleCut = false; long titleOutSince = 0; int titleW = 0, titleH = 0;
     [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int idx, uint dpi);
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr l);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr h, StringBuilder sb, int n);
     System.Windows.Forms.Timer timer;
     string titleKey;
     string dir;
@@ -746,11 +748,31 @@ public class OverlayCtl : NativeWindow, IDisposable {
             if (titleCut && (w != titleW || h != titleH)) titleCut = false;   // size changed: rebuild the region
             if (titleCut) { RECT rb; if (GetWindowRgnBox(target, out rb) == 0) titleCut = false; }   // Edge dropped our region: put it back
             if (titleCut) return;
-            int cut = TitleCut(r);
-            if (cut <= 0 || cut >= h - 40) return;
-            IntPtr rgn = CreateRectRgn(0, cut, w, h);
+            RECT cr; IntPtr rgn;
+            if (ContentRect(out cr) && cr.B - cr.T > 80 && cr.R - cr.L > 80) {
+                // keep exactly the web page: drops the caption and the leftover frame strip, whatever Edge draws there
+                rgn = CreateRectRgn(cr.L - r.L, cr.T - r.T, cr.R - r.L, cr.B - r.T);
+            } else {
+                int cut = TitleCut(r);
+                if (cut <= 0 || cut >= h - 40) return;
+                rgn = CreateRectRgn(0, cut, w, h);
+            }
             if (SetWindowRgn(target, rgn, true) != 0) { titleCut = true; titleW = w; titleH = h; stateDirty = true; }
         } catch { } finally { DpiOff(dc); }
+    }
+    bool ContentRect(out RECT cr) {
+        cr = new RECT(); IntPtr found = IntPtr.Zero; long best = 0;
+        try {
+            EnumChildWindows(target, (h, l) => {
+                var sb = new StringBuilder(64); GetClassNameW(h, sb, 64);
+                if (sb.ToString() == "Chrome_RenderWidgetHostHWND" && IsWindowVisible(h)) {
+                    RECT q; if (GetWindowRect(h, out q)) { long a = (long)(q.R - q.L) * (q.B - q.T); if (a > best) { best = a; found = h; } }
+                }
+                return true;
+            }, IntPtr.Zero);
+        } catch { }
+        if (found == IntPtr.Zero) return false;
+        return GetWindowRect(found, out cr);
     }
     bool autoTitleVal = true; long autoTitleRead = 0;
     bool AutoTitleOnCached() { long now = DateTime.Now.Ticks / 10000; if (now - autoTitleRead > 2000) { autoTitleRead = now; autoTitleVal = AutoTitleOn(); } return autoTitleVal; }
