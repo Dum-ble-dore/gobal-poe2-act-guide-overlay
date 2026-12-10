@@ -675,7 +675,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         IntPtr dc = DpiOn();
         try {
             RECT r; if (!GetWindowRect(target, out r)) return;
-            int w = r.Right - r.Left, h = r.Bottom - r.Top, ch;
+            int w = r.R - r.L, h = r.B - r.T, ch;
             if (on) {
                 if (dh == 0) return;
                 int nh = Math.Max(180, h + dh);
