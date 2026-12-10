@@ -506,7 +506,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         try {
             string js = "window.__ovState&&window.__ovState({\"level\":" + level + ",\"name\":\"" + J(charName) + "\",\"cls\":\"" + J(charClass) +
                 "\",\"t\":" + (stamp % 100000000) + ",\"log\":\"" + J(logPath) + "\",\"raw\":\"" + J(rawLine) + "\",\"area\":\"" + J(area) + "\",\"scene\":\"" + J(scene) + "\",\"alvl\":" + areaLevel + ",\"live\":1,\"note\":\"" + J(note) + "\",\"only\":\"" + J(onlyChar) + "\",\"chars\":" + CharsJson() + ",\"cfgchar\":" + (ReadKey(CfgPath, "Character") != null ? 1 : 0) + ",\"league\":\"" + J(ReadKey(CfgPath, "League")) + "\",\"op\":" + opacity + ",\"top\":" + (onTop ? 1 : 0) + ",\"ct\":" + (clickThrough ? 1 : 0) +
-                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"frameless\":" + (frameless || titleCut || ownTarget ? 1 : 0) + ",\"upd\":\"" + J(updPhase) + "\",\"updmsg\":\"" + J(updMsg) + "\",\"updnew\":\"" + J(updNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (updHold ? 1 : 0) + "});";
+                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"frameless\":" + (frameless || titleCut || ownTarget ? 1 : 0) + ",\"host\":" + (ownTarget ? 1 : 0) + ",\"upd\":\"" + J(updPhase) + "\",\"updmsg\":\"" + J(updMsg) + "\",\"updnew\":\"" + J(updNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (updHold ? 1 : 0) + "});";
             charsDirty = false;
             byte[] data = new UTF8Encoding(false).GetBytes(js);
             string stPath = Path.Combine(dir, "state.js");
@@ -562,6 +562,13 @@ public class OverlayCtl : NativeWindow, IDisposable {
         if (onTop && !hidden) SetWindowPos(target, TOPMOST, 0, 0, 0, 0, SWP_FLAGS);
     }
 
+    // our own window keeps a colour key (RGB 1,0,1) so the empty page background can be fully see-through
+    void SetAlpha(byte a) {
+        if (target == IntPtr.Zero) return;
+        if (ownTarget) SetLayeredWindowAttributes(target, 0x010001, a, 0x3);
+        else SetLayeredWindowAttributes(target, 0, a, 0x2);
+    }
+
     void Step(int d) { opacity = Math.Max(20, Math.Min(100, opacity + d)); Apply(); }
 
     void Apply() {
@@ -569,7 +576,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         long ex = GetEx(target).ToInt64() | WS_EX_LAYERED;
         if (clickThrough && !peek) ex |= WS_EX_TRANSPARENT; else ex &= ~WS_EX_TRANSPARENT;
         SetEx(target, ex);
-        SetLayeredWindowAttributes(target, 0, (byte)(opacity * 255 / 100), 0x2);
+        SetAlpha((byte)(opacity * 255 / 100));
         SetWindowPos(target, onTop ? TOPMOST : NOTOPMOST, 0, 0, 0, 0, SWP_FLAGS);
         tray.Text = "Gobal Act Overlay v" + verText + " " + opacity + "%" + (clickThrough ? " [click-through]" : "") + (onTop ? "" : " [not on top]");
         WriteState();
@@ -580,7 +587,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
             try { SetWindowRgn(target, IntPtr.Zero, false); } catch { }
             long ex = GetEx(target).ToInt64() & ~WS_EX_TRANSPARENT;
             SetEx(target, ex);
-            SetLayeredWindowAttributes(target, 0, 255, 0x2);
+            SetAlpha(255);
             SetWindowPos(target, NOTOPMOST, 0, 0, 0, 0, SWP_FLAGS);
             ShowWindow(target, 5);
             PostMessage(target, 0x0010, IntPtr.Zero, IntPtr.Zero);
@@ -834,8 +841,8 @@ public class OverlayCtl : NativeWindow, IDisposable {
             long ex = GetEx(target).ToInt64();
             if (clickThrough && !peek) ex |= WS_EX_TRANSPARENT; else ex &= ~WS_EX_TRANSPARENT;
             SetEx(target, ex);
-            if (peek) SetLayeredWindowAttributes(target, 0, 255, 0x2);
-            else SetLayeredWindowAttributes(target, 0, (byte)(opacity * 255 / 100), 0x2);
+            if (peek) SetAlpha(255);
+            else SetAlpha((byte)(opacity * 255 / 100));
         }
         WriteState();
     }
@@ -1332,13 +1339,14 @@ public class OvHost : Form {
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = true;
-        BackColor = Color.FromArgb(29, 31, 35);
+        BackColor = Color.FromArgb(1, 0, 1);   // colour key: page areas left transparent show the game behind
+        TransparencyKey = BackColor;
         Text = "Gobal Overlay (loading)";   // the launcher looks for the page title, so it ignores us until the page is in
         try { if (File.Exists(ico)) Icon = new Icon(ico); } catch { }
         Location = new Point(20, 80); Size = new Size(460, 900);
         wv = new WebView2();
         wv.Dock = DockStyle.Fill;
-        wv.DefaultBackgroundColor = BackColor;
+        wv.DefaultBackgroundColor = Color.Transparent;
         CoreWebView2CreationProperties cp = new CoreWebView2CreationProperties();
         cp.UserDataFolder = udf;
         wv.CreationProperties = cp;
