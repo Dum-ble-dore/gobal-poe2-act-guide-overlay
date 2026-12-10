@@ -97,7 +97,7 @@
 - 오버레이 폴더 안에 state.js 파일이 자동으로 만들어집니다(지우지 마세요).
 
 자동 업데이트 (GitHub)
-- update.txt 의 Repo= 에 적힌 GitHub 저장소(Dum-ble-dore/varashta-guide-overlay)를 확인합니다. 실행 6초 뒤 한 번, 그 뒤 3시간마다 확인합니다.
+- update.txt 의 Repo= 에 적힌 GitHub 저장소(Dum-ble-dore/gobal-poe2-act-guide-overlay)를 확인합니다. 실행 6초 뒤 한 번, 그 뒤 3시간마다 확인합니다.
 - 저장소에 새로 올린 내용이 있으면 바뀐 파일만 내려받아 바꾸고, 오버레이를 자동으로 다시 시작합니다.
 - 업데이트는 저장소의 version.txt 숫자가 내 폴더의 version.txt 보다 높을 때만 적용됩니다.
   새 버전을 올릴 때는 version.txt 숫자를 올려서(예: 1.1.0 → 1.1.1) 함께 업로드하세요.

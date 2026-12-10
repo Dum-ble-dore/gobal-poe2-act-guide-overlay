@@ -969,7 +969,8 @@ public class SetupForm : Form {
         Font = new Font("Malgun Gothic", 9.5f);
         try { string ico = Path.Combine(dir, "icon.ico"); if (File.Exists(ico)) Icon = new Icon(ico); } catch { }
 
-        Controls.Add(L("VARASHTA GUIDE OVERLAY", 16, gold, 14f, true));
+        try { string pi = Path.Combine(dir, "icon.ico"); if (File.Exists(pi)) { var pb = new PictureBox(); pb.Image = new Icon(pi, 48, 48).ToBitmap(); pb.SizeMode = PictureBoxSizeMode.Zoom; pb.Left = 18; pb.Top = 10; pb.Width = 34; pb.Height = 34; Controls.Add(pb); } } catch { }
+        var ttl = L("POE2 ACT GUIDE OVERLAY", 16, gold, 14f, true); ttl.Left = 58; ttl.Width = 382; Controls.Add(ttl);
         Controls.Add(L(again ? "설정을 다시 고릅니다." : "처음 실행입니다. 아래 세 가지를 확인한 뒤 [시작]을 누르세요.", 50, dim, 9.5f, false));
 
         // 1. character

@@ -364,7 +364,7 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
    <div class="ag-ddw"><button id="ag-dd" title="지도에 표시할 아이콘 고르기"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.4"/><circle cx="5" cy="4" r="1.6" fill="#141416" stroke="currentColor" stroke-width="1.2"/><circle cx="11" cy="8" r="1.6" fill="#141416" stroke="currentColor" stroke-width="1.2"/><circle cx="7" cy="12" r="1.6" fill="#141416" stroke="currentColor" stroke-width="1.2"/></svg> 아이콘 <b id="ag-icn">8/8</b> <i>▴</i></button><div id="ag-ddp" hidden></div></div>
    <div class="ag-zoom"><button id="ag-zout" title="축소">−</button><button id="ag-zv" title="전체 보기">전체 보기</button><button id="ag-zin" title="확대">＋</button></div></div>
   <div id="ag-guide" class="ag-guide" hidden></div>
-  <div class="ag-vbar"><button id="ag-rl" title="45° 회전">↻</button><button id="ag-fx">좌우 반전</button><button id="ag-fy">상하 반전</button><span class="ag-rl2">회전</span><input type="range" id="ag-rot" min="-180" max="180" step="5" value="0"><b id="ag-rotv">0°</b><button id="ag-reset">초기화</button><button id="ag-3d" title="실제 지형 → 도식 → 입체 도식 순서로 전환">지형</button></div>
+  <div class="ag-vbar"><button id="ag-rl" title="45° 회전">↻</button><button id="ag-fx">좌우 반전</button><button id="ag-fy">상하 반전</button><span class="ag-rl2">회전</span><input type="range" id="ag-rot" min="-180" max="180" step="5" value="0"><b id="ag-rotv">0°</b><button id="ag-reset">초기화</button><button id="ag-3d" title="실제 지형 ↔ 도식 전환">지형</button></div>
   <div id="ag-info"></div>
   <div class="ag-dnrow"><button id="ag-undo" hidden title="이 구역 완료 표시 지우기">완료 취소</button><button id="ag-donext">완료하고 다음 →</button></div>
  </div>
@@ -3541,7 +3541,7 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
 <circle cx="-2213" cy="-15208" r="34" fill="#2a251e" stroke="#5a4e3c" stroke-width="10"/>
 </svg></div></details>
 </section>
-<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.5.5</span></div>
+<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.6.0</span></div>
 </main>
 <div id="updbar" hidden><div class="ub-t"><b id="ub-h">업데이트</b><span id="ub-m"></span></div><div class="ub-p"><i id="ub-bar"></i></div><div class="ub-b"><button id="ub-now">지금 재시작</button><button id="ub-later">나중에</button><button id="ub-close">닫기</button></div></div>
 <div id="wgrip" title="끌어서 창 크기 조절"></div>
@@ -3552,7 +3552,7 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
   <div class="rp-b"><span id="rp-cnt">0자</span><button id="rp-cancel" hidden>취소</button><button id="rp-save">저장</button></div></div>
 </div>
 <div class="rx">
-<div class="rx-ctl"><span class="lab">창</span><button data-w="opdn" title="투명도 낮추기 (Ctrl+Alt+↓ 또는 Ctrl+Alt+PgDn)">−</button><span id="w-op" class="wv">—%</span><button data-w="opup" title="투명도 높이기 (Ctrl+Alt+↑ 또는 Ctrl+Alt+PgUp)">+</button><button data-w="top" id="w-top" class="tg" title="항상 위 (Ctrl+Alt+T)">항상 위</button><button data-w="ct" id="w-ct" class="tg" title="클릭 통과 (Ctrl+Alt+X). 켜면 오버레이를 클릭할 수 없으니 끌 때는 Ctrl+Alt+X 또는 트레이 메뉴를 쓰세요.">클릭 통과</button></div>
+<div class="rx-ctl"><span class="lab">투명도</span><button data-w="opdn" title="투명도 낮추기 (Ctrl+Alt+↓ 또는 Ctrl+Alt+PgDn)">−</button><span id="w-op" class="wv">—%</span><button data-w="opup" title="투명도 높이기 (Ctrl+Alt+↑ 또는 Ctrl+Alt+PgUp)">+</button><button data-w="top" id="w-top" class="tg" title="항상 위 (Ctrl+Alt+T)">항상 위</button><button data-w="ct" id="w-ct" class="tg" title="클릭 통과 (Ctrl+Alt+X). 켜면 오버레이를 클릭할 수 없으니 끌 때는 Ctrl+Alt+X 또는 트레이 메뉴를 쓰세요.">클릭 통과</button></div>
 <div id="w-keys" class="wkeys">단축키: Ctrl+Alt+↑/↓(또는 PgUp/PgDn) 투명도 · Ctrl+Alt+X 클릭 통과 · Ctrl+Alt+T 항상 위 · Ctrl+Alt+H 숨기기</div>
 <div class="rx-rg"><span class="lab">정규식</span><select id="rx-sel" title="저장한 정규식 고르기"></select><button id="rx-copy" class="rxc">복사</button><button id="rx-man" class="rxm" title="정규식 메모장 열기 (추가·수정·삭제)">📝</button><button id="updbtn" class="upd" title="업데이트 확인">⟳</button></div>
 </div>
@@ -3642,7 +3642,7 @@ function winRender(s){if(s.op==null)return; document.getElementById('w-op').text
  if(s.hkfail)warn+='등록 실패한 단축키: '+s.hkfail+' (다른 프로그램이 사용 중) · 위 버튼이나 트레이 메뉴를 쓰세요. ';
  if(s.gameadmin&&!s.admin)warn+='게임이 관리자 권한으로 실행 중입니다. 단축키가 안 들으면 트레이 메뉴 [관리자 권한으로 다시 실행]을 누르세요.';
  document.body.classList.toggle('peek',!!s.peek); document.body.classList.toggle('frameless',!!s.frameless);
- var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.5.5 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.5.5'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
+ var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.6.0 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.6.0'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
  var pk=s.peekkey||'';
  if(warn){k.textContent=warn;k.classList.add('warn')}
  else if(s.ct&&pk){k.textContent=s.peek?'조작 가능 ('+pk+' 누르는 중) · 손을 떼면 다시 클릭 통과':'클릭 통과 중 · '+pk+' 키를 누르고 있는 동안 오버레이를 조작할 수 있습니다';k.classList.remove('warn')}
@@ -3848,24 +3848,39 @@ var CONF={certain:['확정','c1'],high:['높음','c2'],medium:['보통','c3'],ra
 function seedOf(id){return LS.getItem('ag_seed_'+id)==='B'?'B':'A'}
 function terOf(z){var a=EX.AREA[z.id];if(!a)return null;a=[].concat(a);for(var i=0;i<a.length;i++)if(TER[a[i]])return TER[a[i]];return null}
 var TPTS={};function terPts(t){if(t._p)return t._p;var n=t.d.match(/-?\d+(?:\.\d+)?/g).map(Number),o=[];for(var i=0;i+1<n.length;i+=6)o.push(n[i],n[i+1]);return t._p=o}
-function terDraw(t,dir){return function(){L.terr=1;if(dir)L.dir=dir;
+function nk(t){return String(t||'').replace(/[(（].*$/,'').replace(/[^0-9a-zA-Z가-힣]/g,'')}
+function terDraw(t,dir,rec,sb){return function(){L.terr=1;if(dir)L.dir=dir;
  if(L.measure){var q=terPts(t);for(var i=0;i+1<q.length;i+=2)T(q[i],q[i+1])}
  else{var a=VW.rot*Math.PI/180,c=Math.cos(a),sn=Math.sin(a),fx=VW.fx?-1:1,fy=VW.fy?-1:1,k=FIT.k,m0=k*c*fx,m1=k*sn*fx,m2=-k*sn*fy,m3=k*c*fy,e=130+FIT.dx-(m0*130+m2*82.5),f=OY+FIT.dy-(m1*130+m3*82.5)-2,M='matrix('+[m0,m1,m2,m3,e,f].map(function(v){return Math.round(v*1000)/1000}).join(' ')+')';
   L.top.push('<g transform="'+M+'"><path d="'+t.d+'" fill="#353635" fill-rule="evenodd" stroke="#b6b6ae" stroke-width=".9" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></g>')}
- t.m.forEach(function(m){var x=m[2],y=m[3],l=m[0];
+ // map schematic coords -> terrain coords by bounding boxes
+ var q=terPts(t),tb=[1e9,-1e9,1e9,-1e9];for(var i=0;i+1<q.length;i+=2){tb[0]=Math.min(tb[0],q[i]);tb[1]=Math.max(tb[1],q[i]);tb[2]=Math.min(tb[2],q[i+1]);tb[3]=Math.max(tb[3],q[i+1])}
+ function mp(x,y){if(!sb||sb[1]<=sb[0])return [x,y];return [tb[0]+(x-sb[0])/(sb[1]-sb[0])*(tb[1]-tb[0]),tb[2]+(y-sb[2])/(sb[3]-sb[2])*(tb[3]-tb[2])]}
+ var names=t.m.filter(function(m){return m[1]==='t'||m[1]==='w'||m[1]==='p'}).map(function(m){return nk(m[0])}),bossIx=[],over={};
+ t.m.forEach(function(m,ix){if(m[1]==='b')bossIx.push(ix)});
+ var extra=[];(rec||[]).forEach(function(r){var k=r[0],l=r[3],p=mp(r[1],r[2]);
+  if(l==null||/^(입구|출구|보스|보상|힌트)$/.test(l))return;
+  var n=nk(l);
+  if((k==='exit'||k==='start')&&n&&names.some(function(x){return x&&(x.indexOf(n)>=0||n.indexOf(x)>=0)}))return;
+  if(k==='boss'&&bossIx.length){var best=-1,bd=1e9;bossIx.forEach(function(ix){var m=t.m[ix],d=Math.hypot(m[2]-p[0],m[3]-p[1]);if(!over[ix]&&d<bd){bd=d;best=ix}});if(best>=0){over[best]=l;return}}
+  extra.push([k,p[0],p[1],l])});
+ t.m.forEach(function(m,ix){var x=m[2],y=m[3],l=m[0];
   if(m[1]==='t')S.exit(x,y,l==='지역 이동'?'':l);
   else if(m[1]==='w')S.start(x,y,'거점');
   else if(m[1]==='p')S.start(x,y,'포탈');
-  else if(m[1]==='b')S.boss(x,y,l);
+  else if(m[1]==='b')S.boss(x,y,over[ix]||l);
   else if(m[1]==='c'){L.cat='cp';pin(x,y,'',0)}
-  else{L.cat='npc';pin(x,y,l,0)}})}}
-var GUIDE=null;
+  else{L.cat='npc';pin(x,y,l,0)}});
+ extra.forEach(function(r){var k=r[0];if(k==='tag')S.tag(r[1],r[2],r[3]);else if(k==='start'||k==='exit')S.tag(r[1],r[2],r[3]);else S[k](r[1],r[2],r[3])})}}
+var GUIDE=null;function isTown(z){var a=[].concat(EX.AREA[z.id]||[]);return a.some(function(x){return /town/i.test(x)})}
+var RECK=['start','exit','boss','reward','hint','tag'];
 function mapSVG(z){var sch=(seedOf(z.id)==='B'&&D.SEED_B_LAYOUTS[z.id])||D.LAYOUTS[z.id],t=VMODE==='ter'&&terOf(z);GUIDE=null;
  if(!t)return compose(sch);
- var sv=SHOW,lb=SHOW.label;SHOW={start:1,exit:1,boss:1,reward:1,hint:1,note:1,cp:1,npc:1,label:1};var fl=FLAT;FLAT=true;compose(sch);FLAT=fl;SHOW=sv;
- var seen={},items=[];L.label.forEach(function(l){var k=l.t;if(!k||seen[k]||/^(입구|출구|보스|보상|힌트)$/.test(k))return;seen[k]=1;items.push({t:l.t,cat:l.cat||'note'})});
- GUIDE={dir:L.dir||'',items:items};var bn=BN.slice();
- var out=compose(terDraw(t,GUIDE.dir));BN=BN.concat(bn);return out}
+ var rec=[],orig={};RECK.forEach(function(k){orig[k]=S[k];S[k]=function(x,y,l){rec.push([k,x,y,l]);return ''}});
+ var vw=VW,fit=FIT;VW={rot:0,fx:false,fy:false};FIT={k:1,dx:0,dy:0};reset();L.measure=1;EXT=[1e9,-1e9,1e9,-1e9];
+ try{if(sch)sch()}catch(e){}
+ var e=EXT,sb=e[0]<e[1]?[e[0]+130,e[1]+130,e[2]+82.5,e[3]+82.5]:null,dir=L.dir||'';EXT=null;VW=vw;FIT=fit;RECK.forEach(function(k){S[k]=orig[k]});
+ return compose(terDraw(t,dir,rec,sb))}
 var GCOL={start:'#58d36b',exit:'#ff9a4a',boss:'#ff6b5a',reward:'#ffd54a',hint:'#f1ead6',note:'#cfcfd4'},GLAB={start:'입구',exit:'출구·경로',boss:'보스',reward:'보상',hint:'힌트',note:'메모'};
 function guideHTML(){if(!GUIDE||!GUIDE.items.length)return '';var ord=['hint','exit','start','boss','reward','note'],h='<div class="ag-gh">도식 가이드 <small>지도 위치는 도식 기준이라 지형엔 글로만 표시</small></div><ul>';
  GUIDE.items.slice().sort(function(a,b){return ord.indexOf(a.cat)-ord.indexOf(b.cat)}).forEach(function(i){h+='<li><i style="background:'+(GCOL[i.cat]||'#cfcfd4')+'"></i><em>'+(GLAB[i.cat]||'메모')+'</em>'+esc(i.t)+'</li>'});return h+'</ul>'}
@@ -3898,7 +3913,7 @@ function render(){oldMode(false);var mb=document.getElementById('ag-map');if(mb)
  var sm=D.SEED_META[z.id],sd=document.getElementById('ag-seed');
  if(sm){var s=seedOf(z.id);sd.innerHTML='<button data-s="A"'+(s==='A'?' class="on"':'')+'>'+esc(sm.aKo)+'</button><button data-s="B"'+(s==='B'?' class="on"':'')+'>'+esc(sm.bKo)+'</button>';sd.hidden=false;
   sd.querySelectorAll('button').forEach(function(b){b.onclick=function(){LS.setItem('ag_seed_'+z.id,b.getAttribute('data-s'));render()}})} else {sd.hidden=true;sd.innerHTML=''}
- if(z.id!==lastZoneV){lastZoneV=z.id;if(VMODE!=='ter'){VMODE='ter';FLAT=true;mb&&mb.classList.add('flat');if(sb)sb.textContent='지형'}}
+ if(z.id!==lastZoneV){lastZoneV=z.id;VMODE=isTown(z)?'flat':'ter';FLAT=true;mb&&mb.classList.add('flat');if(sb)sb.textContent=VMODE==='ter'?'지형':'도식'}
  document.getElementById('ag-map').innerHTML=mapSVG(z); zoomApply();var gd=document.getElementById('ag-guide');if(gd){var gh=guideHTML();gd.innerHTML=gh;gd.hidden=!gh}
  
  document.getElementById('ag-info').innerHTML=infoHTML(z);
@@ -3980,7 +3995,7 @@ function oldMode(on){var o=document.getElementById('ag-old');if(!o)return;
    O.forEach(function(g,gi){h+='<details class="ag-og"'+(gi===0?' open':'')+'><summary>'+esc(g.t)+' <small>'+g.z.length+'구역</small></summary><ol>';
     g.z.forEach(function(r){h+='<li><b>'+esc(r[0])+'</b><div>'+esc(r[1])+'</div>'+(r[2]?'<div class="ag-orw">보상 · '+esc(r[2])+'</div>':'')+'</li>'});h+='</ol></details>'});
    o.innerHTML=h}}}
-var s3=document.getElementById('ag-3d');if(s3)s3.onclick=function(){VMODE={ter:'flat',flat:'3d','3d':'ter'}[VMODE]||'ter';FLAT=VMODE!=='3d';LS.setItem('ag_vmode',VMODE);ZM={z:1,cx:130,cy:VBH/2};render()};
+var s3=document.getElementById('ag-3d');if(s3)s3.onclick=function(){VMODE=VMODE==='ter'?'flat':'ter';FLAT=VMODE!=='3d';LS.setItem('ag_vmode',VMODE);ZM={z:1,cx:130,cy:VBH/2};render()};
 window.__actShown=function(){render()};
 render();
 })();
