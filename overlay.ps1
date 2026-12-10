@@ -116,7 +116,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     NotifyIcon tray;
     ToolStripMenuItem autoItem, titleItem;
     // auto-hide title bar: clip the Edge caption off with a window region while the mouse is away; show it again on hover
-    bool titleCut = false; long titleOutSince = 0; int titleW = 0, titleH = 0;
+    bool titleCut = false; long titleOutSince = 0; int titleW = 0, titleH = 0; int vpW = 0, vpH = 0;
     [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int idx, uint dpi);
     [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc cb, IntPtr l);
@@ -643,6 +643,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
             case "resize": StartDrag(2); break;
             case "min": if (target != IntPtr.Zero) ShowWindow(target, 6); break;
             case "max": if (target != IntPtr.Zero) ShowWindow(target, IsZoomed(target) ? 9 : 3); break;
+            case "vp": { string va = m.Groups["a"].Success ? m.Groups["a"].Value : ""; string[] vs = va.Split('x'); int a1, a2; if (vs.Length == 2 && int.TryParse(vs[0], out a1) && int.TryParse(vs[1], out a2) && a1 > 50 && a2 > 50) { vpW = a1; vpH = a2; titleCut = false; } break; }
             case "quit": Quit(); break;
             case "slim": {
                 string sa = m.Groups["a"].Success ? m.Groups["a"].Value : "0";
@@ -748,15 +749,22 @@ public class OverlayCtl : NativeWindow, IDisposable {
             if (titleCut && (w != titleW || h != titleH)) titleCut = false;   // size changed: rebuild the region
             if (titleCut) { RECT rb; if (GetWindowRgnBox(target, out rb) == 0) titleCut = false; }   // Edge dropped our region: put it back
             if (titleCut) return;
-            RECT cr; IntPtr rgn;
-            if (ContentRect(out cr) && cr.B - cr.T > 80 && cr.R - cr.L > 80) {
+            RECT cr; IntPtr rgn; string how;
+            int inset = vpW > 0 ? (w - vpW) / 2 : -1, top = vpH > 0 ? h - vpH - Math.Max(0, inset) : -1;
+            bool haveCr = ContentRect(out cr);
+            if (inset >= 0 && inset < 40 && top > 0 && top < h / 2) {
+                // measured by the page itself: the web view is vpW x vpH physical pixels, centred, sitting on the bottom border
+                rgn = CreateRectRgn(inset, top, w - inset, h - inset); how = "viewport";
+            } else if (haveCr && cr.B - cr.T > 80 && cr.R - cr.L > 80) {
                 // keep exactly the web page: drops the caption and the leftover frame strip, whatever Edge draws there
-                rgn = CreateRectRgn(cr.L - r.L, cr.T - r.T, cr.R - r.L, cr.B - r.T);
+                rgn = CreateRectRgn(cr.L - r.L, cr.T - r.T, cr.R - r.L, cr.B - r.T); how = "child";
             } else {
                 int cut = TitleCut(r);
                 if (cut <= 0 || cut >= h - 40) return;
-                rgn = CreateRectRgn(0, cut, w, h);
+                rgn = CreateRectRgn(0, cut, w, h); how = "metrics";
             }
+            try { PT o = new PT(); ClientToScreen(target, ref o); uint dpi = 0; try { dpi = GetDpiForWindow(target); } catch { }
+                File.WriteAllText(Path.Combine(dir, "launcher_diag.txt"), "title-cut " + how + "  window " + r.L + "," + r.T + " " + w + "x" + h + "  client-origin " + o.X + "," + o.Y + "  viewport " + vpW + "x" + vpH + "  inset " + inset + " top " + top + "  child " + (haveCr ? (cr.L + "," + cr.T + " " + (cr.R - cr.L) + "x" + (cr.B - cr.T)) : "none") + "  dpi " + dpi + "  metrics-cut " + TitleCut(r) + "\r\n"); } catch { }
             if (SetWindowRgn(target, rgn, true) != 0) { titleCut = true; titleW = w; titleH = h; stateDirty = true; }
         } catch { } finally { DpiOff(dc); }
     }
