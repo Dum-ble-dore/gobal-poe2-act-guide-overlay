@@ -3577,7 +3577,7 @@ body.slim-act .pane:not(#pane4) .sec{display:none!important}
 <circle cx="-2213" cy="-15208" r="34" fill="#2a251e" stroke="#5a4e3c" stroke-width="10"/>
 </svg></div></details>
 </section>
-<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.6.8</span></div>
+<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.7.0</span></div>
 </main>
 <div id="updbar" hidden><div class="ub-t"><b id="ub-h">업데이트</b><span id="ub-m"></span></div><div class="ub-p"><i id="ub-bar"></i></div><div class="ub-b"><button id="ub-now">지금 재시작</button><button id="ub-later">나중에</button><button id="ub-close">닫기</button></div></div>
 <div id="wgrip" title="끌어서 창 크기 조절"></div>
@@ -3725,7 +3725,7 @@ function winRender(s){if(s.op==null)return; document.getElementById('w-op').text
  if(s.hkfail)warn+='등록 실패한 단축키: '+s.hkfail+' (다른 프로그램이 사용 중) · 위 버튼이나 트레이 메뉴를 쓰세요. ';
  if(s.gameadmin&&!s.admin)warn+='게임이 관리자 권한으로 실행 중입니다. 단축키가 안 들으면 여기를 눌러 [관리자 권한으로 다시 실행]하세요.';
  document.body.classList.toggle('frameless',!!s.frameless); syncSlimUI();
- var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.6.8 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.6.8'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
+ var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.7.0 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.7.0'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
  var pk=s.peekkey||'';
  k.onclick=(s.gameadmin&&!s.admin)?function(){sendCmd('admin')}:null; k.style.cursor=(s.gameadmin&&!s.admin)?'pointer':'';
  if(warn){k.textContent=warn;k.classList.add('warn')}
@@ -3848,15 +3848,18 @@ function terrain(raw,b){if(L.measure){var n=String(raw).trim().split(/[\s,]+/).m
  L.top.push('<polygon points="'+top+'" fill="'+t.top+'"/><polygon points="'+top+'" fill="url(#agLight)"/><polygon points="'+top+'" fill="url(#agTex)"/><polygon points="'+top+'" fill="none" stroke="'+t.rim+'" stroke-width="1.1" stroke-linejoin="round" opacity=".85"/>')}
 function pit(raw){var id='agp'+(uid++),top=projPts(raw);if(FLAT){L.pit.push('<polygon points="'+top+'" fill="#131315" stroke="#58585c" stroke-width="1"/>');return}
  L.pit.push('<clipPath id="'+id+'"><polygon points="'+top+'"/></clipPath><polygon points="'+top+'" fill="#2a2018"/><polygon points="'+projPts(raw,5)+'" fill="#040303" clip-path="url(#'+id+')"/><polygon points="'+top+'" fill="none" stroke="#000" stroke-width="1.2"/>')}
-function label(gx,gy,above,t,color,border,ay){var fs=9.2,w=Math.max(26,tw(t,fs)),h=fs+6;if(FLAT){if(SHOW.label===0)return;fs=8.6;w=tw(t,fs)-4;h=12;L.label.push({x:gx+w/2+8,y:gy-9,w:w,h:h,t:t,c:color||'#ff9a4a',b:border||'#ff9a4a',ax:null,ay:null,cat:L.cat});return}L.label.push({x:gx,y:above?gy-30-h/2:gy+12+h/2,w:w,h:h,t:t,c:color||'#f4ead2',b:border||'#8a6a2a',ax:gx,ay:ay})}
+function label(gx,gy,above,t,color,border,ay){var fs=9.2,w=Math.max(26,tw(t,fs)),h=fs+6;if(FLAT){if(SHOW.label===0)return;var bx=L.lastBox||{x:gx,y:gy,hw:4,hh:5};t=String(t);if(t.length>14&&/[(（]/.test(t))t=t.replace(/\s*[(（].*$/,'');w=twF(t,FLS);h=10;L.label.push({x:bx.x,y:bx.y,w:w,h:h,t:t,c:color||'#ff9a4a',b:border||'#ff9a4a',box:bx,cat:L.cat});return}L.label.push({x:gx,y:above?gy-30-h/2:gy+12+h/2,w:w,h:h,t:t,c:color||'#f4ead2',b:border||'#8a6a2a',ax:gx,ay:ay})}
 function pin(x,y,lbl,dy,inner,color,lc){var pls=L.pulse;L.pulse=null;if(L.measure){T(x,y);return}if(!SHOW[L.cat])return;var g=P(x,y),X=f1(g[0]),Y=f1(g[1]),iy=f1(g[1]-15);
  if(FLAT){var fi=FICON[L.cat](L.wp,L.perm),c=fi[1],py=-(fi[2]>=8?8.2:fi[2]),pl=pls?'<g transform="translate(0 '+f1(py)+')"><circle class="ag-glow" r="6.4" fill="'+pls+'"/><circle class="ag-pls" r="5" stroke="'+pls+'"/><circle class="ag-pls d2" r="5" stroke="'+pls+'"/></g>':'';
-  L.pin.push({y:g[1],x:g[0],iy:g[1]-fi[2],s:'<g transform="translate('+X+' '+Y+')">'+pl+fi[0]+'</g>'});if(lbl)label(g[0],g[1]-fi[2]+9,0,lbl,fi[3]);return}
+  var bb=(PINBOX[L.cat]||PINBOX.exit)(L.wp),box={x:g[0],y:g[1]+(bb[1]+bb[2])/2,hw:bb[0],hh:(bb[2]-bb[1])/2};L.lastBox=box;
+  L.pin.push({y:g[1],x:g[0],iy:g[1]-fi[2],box:box,s:'<g transform="translate('+X+' '+Y+')">'+pl+fi[0]+'</g>'});if(lbl)label(g[0],g[1],0,lbl,fi[3]);L.lastBox=null;return}
  var pl3=pls?'<circle class="ag-glow" r="8.2" fill="'+pls+'"/><circle class="ag-pls" r="6.6" stroke="'+pls+'"/><circle class="ag-pls d2" r="6.6" stroke="'+pls+'"/>':'';
  L.pin.push({y:g[1],x:g[0],iy:g[1]-15,s:'<g><ellipse cx="'+X+'" cy="'+Y+'" rx="7" ry="2.6" fill="#000" opacity=".6"/><line x1="'+X+'" y1="'+Y+'" x2="'+X+'" y2="'+(iy+5)+'" stroke="'+color+'" stroke-width="1.6" opacity=".9"/><circle cx="'+X+'" cy="'+Y+'" r="1.6" fill="'+color+'"/>'+
   '<g transform="translate('+X+' '+iy+') scale(1.55)">'+pl3+inner+'</g></g>'});
  if(lbl)label(g[0],g[1],dy<0,lbl,lc||color,color,g[1]-15)}
 
+var MCX=null;function twF(t,fs,it){t=String(t);try{if(!MCX)MCX=document.createElement('canvas').getContext('2d');MCX.font=(it?'italic ':'')+'800 '+(fs*10)+'px Pretendard, "Malgun Gothic", sans-serif';return MCX.measureText(t).width/10+1.5}catch(e){var w=1.5;for(var i=0;i<t.length;i++){var c=t.charCodeAt(i);w+=c>127?fs*.9:c===32?fs*.3:fs*.58}return w}}
+var FLS=7.8,PINBOX={cp:function(){return [3,-6,.6]},npc:function(){return [3.6,-6.6,.4]},boss:function(){return [6.4,-10.4,.8]},hint:function(){return [4.6,-8.6,.6]},start:function(wp){return wp?[4.4,-11.2,1.6]:[4.8,-13.6,1]},exit:function(){return [4.8,-13.6,1]},reward:function(){return [4.8,-13.6,1]}};
 var DROP=function(f,st,glyph){return '<ellipse cy=".6" rx="3.2" ry="1.2" fill="#000" opacity=".55"/><path d="M0 0C-1.2-2.6-4.6-5.2-4.6-8.6A4.6 4.6 0 1 1 4.6-8.6C4.6-5.2 1.2-2.6 0 0Z" fill="'+f+'" stroke="'+st+'" stroke-width=".9"/><path d="M-2.6-10.6A3 3 0 0 1 1.4-12.4" fill="none" stroke="#fff" stroke-width=".8" opacity=".45" stroke-linecap="round"/><g transform="translate(0 -8.6)">'+glyph+'</g>'};
 var FICON={
  cp:function(){return ['<g transform="translate(0 -2.5)"><path d="M0-3L2.2 0L0 3L-2.2 0Z" fill="#9fc3e6" stroke="#1b2a38" stroke-width=".7"/></g>','#9fc3e6',2.5,'#b1cce9']},
@@ -3882,7 +3885,7 @@ var S={
   else L.route.push('<path d="'+q+'" fill="none" stroke="'+c+'" stroke-width="'+(w+5)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".18"/><path d="'+q+'" fill="none" stroke="#000" stroke-width="'+(w+2.2)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/><path d="'+q+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#'+mk+')"/>');
   return ''},
  dir:function(t){L.dir=t;return ''},
- tag:function(x,y,t,color){if(L.measure||!SHOW.note)return '';var g=P(x,y);if(FLAT){if(SHOW.label===0)return '';L.label.push({x:g[0],y:g[1],w:tw(t,8.2)-4,h:11,t:t,c:'#cfcfd4',b:'#cfcfd4',note:1,cat:'note'});return ''}var fs=9.2,w=Math.max(26,tw(t,fs)),h=fs+6;L.label.push({x:g[0],y:g[1],w:w,h:h,t:t,c:'#e8dcc0',b:'#5a4a30'});return ''},
+ tag:function(x,y,t,color){if(L.measure||!SHOW.note)return '';var g=P(x,y);if(FLAT){if(SHOW.label===0)return '';L.label.push({x:g[0],y:g[1],w:twF(t,FLS-.4,1),h:10,t:t,c:'#cfcfd4',b:'#cfcfd4',note:1,cat:'note'});return ''}var fs=9.2,w=Math.max(26,tw(t,fs)),h=fs+6;L.label.push({x:g[0],y:g[1],w:w,h:h,t:t,c:'#e8dcc0',b:'#5a4a30'});return ''},
  start:function(x,y,l,dy){L.cat='start';if(l==null)l='입구';if(dy==null)dy=-14;var wp=/거점|포탈|마을|카라반|선착장|WP|Town|Portal|Caravan|Dock|Camp/i.test(l);L.wp=wp;
   pin(x,y,l,dy,DISC('#0f2a12','#58d36b',wp?'<polygon points="0,-3.8 2.6,0 0,3.8 -2.6,0" fill="#e4ffe8"/>':'<path d="M-1.6 3.4V-3.4L2.8 -1.6L-1.6 0.2" fill="#e4ffe8" stroke="#e4ffe8" stroke-width=".7" stroke-linejoin="round"/>'),'#58d36b','#c9f5cf');return ''},
  exit:function(x,y,l,dy){L.cat='exit';if(l==null)l='출구';if(dy==null)dy=14;
@@ -3903,7 +3906,30 @@ var S={
  compass:function(){return ''}
 };
 function wallHug(d,col){col=col||'#f1ead6';var q=projD(d);L.route.push('<path d="'+q+'" fill="none" stroke="'+col+'" stroke-width="6" stroke-linecap="round" opacity=".18"/><path d="'+q+'" fill="none" stroke="'+col+'" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="1 3.4" opacity=".95"/>');return ''}
-function placeLabels(){var placed=L.pin.map(function(p){return FLAT?{x:p.x,y:p.iy,w:11,h:12}:{x:p.x,y:p.iy,w:17,h:19}}),o='',lines='';
+function placeFlat(){
+ // fixed anchoring: a label is always glued to its own icon (right, left, above, below or a corner, nudged along that side);
+ // it never drifts away. If every adjacent spot is crowded, a minor label (memo/NPC) is dropped instead of being moved.
+ var obs=L.pin.map(function(p){var b=p.box||{x:p.x,y:p.iy,hw:5,hh:6};return {x:b.x,y:b.y,w:b.hw*2,h:b.hh*2,pin:1}});
+ obs.push({x:246,y:14,w:22,h:22});
+ if(L.dir){var bw=Math.max(40,Math.min(214,tw(L.dir,8.4)+6));obs.push({x:5+bw/2,y:12,w:bw+2,h:18})}
+ var PR={boss:0,exit:1,start:2,reward:3,hint:4,npc:5,cp:6,note:7},o='',dbg=[];
+ var list=L.label.map(function(l,i){return [l,i]}).sort(function(a,b){return ((PR[a[0].cat]==null?6:PR[a[0].cat])-(PR[b[0].cat]==null?6:PR[b[0].cat]))||a[1]-b[1]}).map(function(a){return a[0]});
+ function hit(x,y,w,h,self){var ov=0;obs.forEach(function(p){if(p===self)return;var ox=(p.w+w)/2+.8-Math.abs(p.x-x),oy=(p.h+h)/2+.4-Math.abs(p.y-y);if(ox>0&&oy>0)ov+=ox*oy*(p.pin?1.5:1)});return ov}
+ var seen=[];
+ list.forEach(function(l){var w=l.w,h=l.h,b=l.box,best=null,cands=[],self=null;
+  if(b){if(seen.some(function(q){return q.t===l.t&&Math.abs(q.x-b.x)+Math.abs(q.y-b.y)<36}))return;seen.push({t:l.t,x:b.x,y:b.y})} // same-name transitions stacked together: name once
+  if(b){self=obs.filter(function(p){return p.pin&&p.x===b.x&&p.y===b.y})[0];var g=1.2,R0=b.x+b.hw+g+w/2,L0=b.x-b.hw-g-w/2,U0=b.y-b.hh-g/2-h/2,D0=b.y+b.hh+g/2+h/2,sh=Math.min(h*.8,b.hh+h/2-1);
+   [[R0,b.y,0],[L0,b.y,1],[R0,b.y-sh,2],[R0,b.y+sh,2.2],[L0,b.y-sh,3],[L0,b.y+sh,3.2],[b.x,U0,4],[b.x,D0,4.5],
+    [b.x+w/2-b.hw,U0,5],[b.x-w/2+b.hw,U0,5.2],[b.x+w/2-b.hw,D0,5.5],[b.x-w/2+b.hw,D0,5.7]].forEach(function(c){cands.push(c)})}
+  else{[[0,0],[0,-1],[0,1],[-.4,0],[.4,0]].forEach(function(c,ci){cands.push([l.x+c[0]*w,l.y+c[1]*(h+1),ci*3])})}
+  cands.forEach(function(c){var x=Math.max(1+w/2,Math.min(259-w/2,c[0])),y=Math.max(1+h/2,Math.min(VBH-1-h/2,c[1])),sc=hit(x,y,w,h,self)*20+c[2]+(Math.abs(x-c[0])+Math.abs(y-c[1]))*3;
+   if(!best||sc<best.s)best={s:sc,x:x,y:y,ov:hit(x,y,w,h,self)}});
+  if(best.ov>w*h*.45&&(l.note||l.cat==='npc'||l.cat==='cp'))return; // too crowded: drop a minor label rather than move it away
+  var x=best.x,y=best.y;obs.push({x:x,y:y,w:w,h:h});
+  if(b)dbg.push({t:l.t,gap:Math.round(Math.max(Math.abs(x-b.x)-(w/2+b.hw),Math.abs(y-b.y)-(h/2+b.hh),0)*10)/10,ov:Math.round(best.ov)});
+  o+='<text x="'+f1(x)+'" y="'+f1(y+.3)+'" fill="'+l.c+'" font-size="'+(l.note?FLS-.4:FLS)+'" font-weight="800" text-anchor="middle" dominant-baseline="central" paint-order="stroke" stroke="#0c0c0d" stroke-width="2.4" stroke-linejoin="round"'+(l.note?' font-style="italic"':'')+'>'+l.t+'</text>'});
+ window.__labDbg=dbg;return o}
+function placeLabels(){if(FLAT)return placeFlat();var placed=L.pin.map(function(p){return FLAT?{x:p.x,y:p.iy,w:11,h:12}:{x:p.x,y:p.iy,w:17,h:19}}),o='',lines='';
  L.label.forEach(function(l){var best=null;
   [0,-1,1,-2,2,-3,3,-4,4,-5,5].forEach(function(dyk){[0,-0.6,0.6,-1.1,1.1].forEach(function(dxk){
    var x=Math.max(3+l.w/2,Math.min(257-l.w/2,l.x+dxk*l.w)),y=Math.max(23+l.h/2,Math.min(VBH-3-l.h/2,l.y+dyk*(l.h+2)));
@@ -3946,6 +3972,13 @@ var CONF={certain:['확정','c1'],high:['높음','c2'],medium:['보통','c3'],ra
 function seedOf(id){return LS.getItem('ag_seed_'+id)==='B'?'B':'A'}
 function terOf(z){var a=EX.AREA[z.id];if(!a)return null;a=[].concat(a);for(var i=0;i<a.length;i++)if(TER[a[i]])return TER[a[i]];return null}
 var TPTS={};function terPts(t){if(t._p)return t._p;var n=t.d.match(/-?\d+(?:\.\d+)?/g).map(Number),o=[];for(var i=0;i+1<n.length;i+=6)o.push(n[i],n[i+1]);return t._p=o}
+// schematic guide points are only roughly mapped onto the real terrain; if one lands off the walkable area, pull it onto the nearest edge
+function terPolys(t){if(t._g)return t._g;var g=[];t.d.split(/[Zz]/).forEach(function(sp){var n=sp.match(/-?\d+(?:\.\d+)?/g);if(n&&n.length>=6){var a=[];for(var i=0;i+1<n.length;i+=2)a.push(+n[i],+n[i+1]);g.push(a)}});return t._g=g}
+function terSnap(t,x,y){var g=terPolys(t),inn=false,bd=1e9,bx=x,by=y;
+ g.forEach(function(a){for(var i=0,j=a.length-2;i<a.length;j=i,i+=2){var xi=a[i],yi=a[i+1],xj=a[j],yj=a[j+1];
+  if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inn=!inn;
+  var dx=xj-xi,dy=yj-yi,L2=dx*dx+dy*dy,u=L2?Math.max(0,Math.min(1,((x-xi)*dx+(y-yi)*dy)/L2)):0,px=xi+u*dx,py=yi+u*dy,d=(px-x)*(px-x)+(py-y)*(py-y);if(d<bd){bd=d;bx=px;by=py}}});
+ return inn?[x,y]:[bx,by]}
 function nk(t){return String(t||'').replace(/[(（].*$/,'').replace(/[^0-9a-zA-Z가-힣]/g,'')}
 function terDraw(t,dir,rec,sb){return function(){L.terr=1;if(dir)L.dir=dir;
  if(L.measure){var q=terPts(t);for(var i=0;i+1<q.length;i+=2)T(q[i],q[i+1])}
@@ -3953,7 +3986,7 @@ function terDraw(t,dir,rec,sb){return function(){L.terr=1;if(dir)L.dir=dir;
   L.top.push('<g transform="'+M+'"><path d="'+t.d+'" fill="#353635" fill-rule="evenodd" stroke="#b6b6ae" stroke-width=".9" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></g>')}
  // map schematic coords -> terrain coords by bounding boxes
  var q=terPts(t),tb=[1e9,-1e9,1e9,-1e9];for(var i=0;i+1<q.length;i+=2){tb[0]=Math.min(tb[0],q[i]);tb[1]=Math.max(tb[1],q[i]);tb[2]=Math.min(tb[2],q[i+1]);tb[3]=Math.max(tb[3],q[i+1])}
- function mp(x,y){if(!sb||sb[1]<=sb[0])return [x,y];return [tb[0]+(x-sb[0])/(sb[1]-sb[0])*(tb[1]-tb[0]),tb[2]+(y-sb[2])/(sb[3]-sb[2])*(tb[3]-tb[2])]}
+ function mp(x,y){if(!sb||sb[1]<=sb[0])return [x,y];return terSnap(t,tb[0]+(x-sb[0])/(sb[1]-sb[0])*(tb[1]-tb[0]),tb[2]+(y-sb[2])/(sb[3]-sb[2])*(tb[3]-tb[2]))}
  var names=t.m.filter(function(m){return m[1]==='t'||m[1]==='w'||m[1]==='p'}).map(function(m){return nk(m[0])}),bossIx=[],over={};
  t.m.forEach(function(m,ix){if(m[1]==='b')bossIx.push(ix)});
  var extra=[];(rec||[]).forEach(function(r){var k=r[0],l=r[3],p=mp(r[1],r[2]);
