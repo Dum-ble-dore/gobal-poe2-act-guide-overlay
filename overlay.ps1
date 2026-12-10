@@ -1355,7 +1355,7 @@ public class OvHost : Form {
         BackColor = Color.FromArgb(29, 31, 35);
         Text = "Gobal Overlay (loading)";   // the launcher looks for the page title, so it ignores us until the page is in
         try { if (File.Exists(ico)) Icon = new Icon(ico); } catch { }
-        Location = new Point(20, 80); Size = new Size(460, 900);
+        Location = new Point(20, 80); Size = new Size(390, 860);
         wv = new WebView2();
         wv.Dock = DockStyle.Fill;
         wv.DefaultBackgroundColor = BackColor;
@@ -1375,7 +1375,7 @@ public class OvHost : Form {
 
     void PlaceWindow(IntPtr h) {
         uint dpi = 96; try { dpi = GetDpiForWindow(h); } catch { } if (dpi == 0) dpi = 96;
-        int x = 20 * (int)dpi / 96, y = 80 * (int)dpi / 96, w = 460 * (int)dpi / 96, hh = 900 * (int)dpi / 96;
+        int x = 20 * (int)dpi / 96, y = 80 * (int)dpi / 96, w = 390 * (int)dpi / 96, hh = 860 * (int)dpi / 96;
         try {
             if (File.Exists(winFile)) {
                 string[] p = File.ReadAllText(winFile).Trim().Split(',');
@@ -1443,7 +1443,7 @@ try {
     }
 
     $__edgeArgs = @(
-        "`"--app=$url`"", "`"--user-data-dir=$profileDir`"", '--window-size=460,900',
+        "`"--app=$url`"", "`"--user-data-dir=$profileDir`"", '--window-size=390,860',
         '--window-position=20,80', '--no-first-run', '--disable-background-mode',
         '--disable-features=Translate,msEdgeStartupBoost')
 
