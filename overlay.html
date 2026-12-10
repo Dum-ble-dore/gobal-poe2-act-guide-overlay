@@ -208,6 +208,39 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
 .ag-li.here span::after{content:" ● 현재";color:var(--grn);font-size:10.5px;font-weight:700}
 .ag-li.done{opacity:.45}.ag-li.done span{text-decoration:line-through}
 .ag-empty{padding:20px;text-align:center;color:#a99d88}
+.ag-mapw{position:relative;margin-top:6px}
+.ag-mapw #ag-map{margin-top:0;cursor:grab}
+.ag-mapw #ag-map:active{cursor:grabbing}
+.ag-zoom{position:absolute;right:6px;bottom:6px;display:flex;border:1px solid #6b5530;background:rgba(10,8,6,.88);border-radius:3px}
+.ag-zoom button{background:transparent;border:0;border-radius:0;padding:3px 9px;font-size:12px;color:#e8dcc0}
+.ag-zoom button+button{border-left:1px solid #4a3a20}.ag-zoom button:hover{background:rgba(201,162,79,.2)}
+.ag-real{position:absolute;left:6px;bottom:6px;font-size:11.5px;font-weight:700;color:#ffd54a;text-decoration:none;padding:3px 8px;border:1px solid #6b5530;background:rgba(10,8,6,.88);border-radius:3px}
+.ag-real:hover{background:rgba(201,162,79,.2)}.ag-real[hidden]{display:none}
+.ag-vbar{display:flex;align-items:center;gap:5px;margin-top:5px;padding:4px 6px;border:1px solid var(--line);background:rgba(10,8,6,.6)}
+.ag-vbar button{padding:2px 7px;font-size:11.5px;background:#16120d;border-color:var(--line);color:#cfc4ae}
+.ag-vbar button.on{border-color:#ffb53c;color:#ffe2a8;background:#2b1c04}
+.ag-vbar input[type=range]{flex:1;min-width:50px;accent-color:#ffb53c}
+.ag-rl2{font-size:11.5px;color:#8c7f68}#ag-rotv{min-width:34px;text-align:right;font-size:11.5px;color:#e8dcc0}
+.ag-icons{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:5px;font-size:11.5px;color:#8c7f68}
+.ag-icons b{color:#e8dcc0}
+.ag-icons button{padding:1px 7px;font-size:11px;background:#16120d;border-color:var(--line);color:#6e6556;opacity:.8}
+.ag-icons button.on{opacity:1;color:#e8dcc0;border-color:#8a6a2a}
+.ag-icons button[data-c=start].on{border-color:#58d36b}.ag-icons button[data-c=exit].on{border-color:#ffb53c}.ag-icons button[data-c=boss].on{border-color:#ff5a3c}
+.ag-icons button[data-c=reward].on{border-color:#d0893f}.ag-icons button[data-c=hint].on{border-color:#f1ead6}
+.ag-r.tp>span{color:#ffb53c}.ag-r.tp ul{margin:0;padding-left:16px}.ag-r.tp li{margin:1px 0}
+.ag-xp{color:#ffd54a!important;border-color:#8a6a2a!important}
+.ag-dnrow{display:flex;align-items:center;gap:8px;margin-top:5px}.ag-dnrow .ag-dn{margin:0;flex:1}
+#ag-donext{padding:4px 10px;font-size:12.5px}
+.ag-oldb{color:#a89878!important;font-size:11.5px!important}
+#ag-old{margin-top:8px}#ag-old[hidden],.ag-card[hidden],#ag-list[hidden]{display:none}
+.ag-oldnote{margin:0 0 8px;padding:6px 9px;font-size:12px;color:#c9b88f;border:1px dashed #6b5530;background:rgba(43,28,4,.35)}
+.ag-og{border:1px solid var(--line);background:rgba(10,8,6,.6);margin-bottom:6px}
+.ag-og summary{cursor:pointer;padding:7px 10px;font-weight:700;color:#ffd58a;list-style:none}
+.ag-og summary::before{content:'▸ ';color:#ffb53c}.ag-og[open] summary::before{content:'▾ '}
+.ag-og summary small{color:#8c7f68;font-weight:400;margin-left:4px}
+.ag-og ol{margin:0;padding:2px 10px 8px 30px}.ag-og li{padding:5px 0;border-top:1px solid rgba(107,85,48,.35);font-size:12.5px;color:#d8ccb2}
+.ag-og li::marker{color:#ffb53c;font-weight:700}.ag-og li b{color:#f1ead6}.ag-og li div{margin-top:2px;line-height:1.45}
+.ag-orw{color:#ffd54a;font-size:12px}
 
 .hero .art{display:none}
 #wbar,#wgrip{display:none!important} body.frameless #wbar{display:flex!important} body.frameless #wgrip{display:block!important}
@@ -252,16 +285,21 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
 </div>
 <main>
 <section class="pane" id="pane4">
- <div class="ag-top"><div id="ag-acts"><button data-a="1">1막</button><button data-a="2">2막</button><button data-a="3">3막</button><button data-a="4">4막</button></div><label class="auto"><input type="checkbox" id="ag-follow" checked> 지역 따라가기</label></div>
+ <div class="ag-top"><div id="ag-acts"><button data-a="1">1막</button><button data-a="2">2막</button><button data-a="3">3막</button><button data-a="4">4막</button><button data-a="9" class="ag-oldb">(이전) 막간</button></div><label class="auto"><input type="checkbox" id="ag-follow" checked> 지역 따라가기</label></div>
  <div class="ag-card">
   <div class="ag-h"><button id="ag-prev" title="이전 구역">◀</button><div class="ag-t"><b id="ag-name"></b><small id="ag-meta"></small></div><button id="ag-next" title="다음 구역">▶</button></div>
   <div id="ag-seed" hidden></div>
-  <div id="ag-map"></div>
+  <div class="ag-mapw"><div id="ag-map"></div>
+   <div class="ag-zoom"><button id="ag-zout" title="축소">−</button><button id="ag-zv" title="전체 보기">전체 보기</button><button id="ag-zin" title="확대">＋</button></div>
+   <a id="ag-real" class="ag-real" target="_blank" rel="noopener" title="게임 실제 지형 지도(poe2way) 새 창으로 열기">실제 지형 ↗</a></div>
+  <div class="ag-vbar"><button id="ag-rl" title="45° 회전">↻</button><button id="ag-fx">좌우 반전</button><button id="ag-fy">상하 반전</button><span class="ag-rl2">회전</span><input type="range" id="ag-rot" min="-180" max="180" step="5" value="0"><b id="ag-rotv">0°</b><button id="ag-reset">초기화</button></div>
+  <div id="ag-icons" class="ag-icons"><span>아이콘 <b id="ag-icn">6/6</b></span><button data-c="start">입구</button><button data-c="exit">출구</button><button data-c="boss">보스</button><button data-c="reward">보상</button><button data-c="hint">힌트</button><button data-c="note">메모</button></div>
   <div class="ag-leg"><span><i style="background:#ffb53c"></i>진행 경로·출구</span><span><i style="background:#58d36b"></i>입구·거점</span><span><i style="background:#ff5a3c"></i>보스</span><span><i style="background:#ffd54a"></i>영구 보상</span><span><i style="background:#d0893f"></i>보상</span><span><i style="background:#8fd14f"></i>리그 보상</span><span><i style="background:#f1ead6"></i>힌트</span></div>
   <div id="ag-info"></div>
-  <label class="ag-dn"><input type="checkbox" id="ag-done"> 이 구역 완료</label>
+  <div class="ag-dnrow"><label class="ag-dn"><input type="checkbox" id="ag-done"> 이 구역 완료</label><button id="ag-donext">완료하고 다음 →</button></div>
  </div>
  <div id="ag-list"></div>
+<div id="ag-old" hidden></div>
 </section>
 <section class="pane" id="pane1">
 <div class="now">
@@ -3433,7 +3471,7 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
 <circle cx="-2213" cy="-15208" r="34" fill="#2a251e" stroke="#5a4e3c" stroke-width="10"/>
 </svg></div></details>
 </section>
-<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.2.7</span></div>
+<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.3.1</span></div>
 </main>
 <div id="updbar" hidden><div class="ub-t"><b id="ub-h">업데이트</b><span id="ub-m"></span></div><div class="ub-p"><i id="ub-bar"></i></div><div class="ub-b"><button id="ub-now">지금 재시작</button><button id="ub-later">나중에</button><button id="ub-close">닫기</button></div></div>
 <div id="wgrip" title="끌어서 창 크기 조절"></div>
@@ -3446,6 +3484,8 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
 <button data-r="r1">전직 전 복사</button><button data-r="r2">전직 후 복사</button><button id="updbtn" class="upd" title="업데이트 확인">⟳</button></div>
 </div>
 <script src="act_data.js"></script>
+<script src="act_extra.js"></script>
+<script src="act_old.js"></script>
 <script>window.__STEPS=[[{"n": 1, "t": "주문 피해", "k": 0}, {"n": 2, "t": "주문 피해", "k": 0}, {"n": 3, "t": "주문 피해", "k": 0}, {"n": 4, "t": "주문 피해", "k": 0}, {"n": 5, "t": "미가공된 힘", "k": 1}, {"n": 6, "t": "능력치 (민첩)", "k": 0}, {"n": 7, "t": "능력치 (힘)", "k": 0}, {"n": 8, "t": "시전 속도", "k": 0}, {"n": 9, "t": "능숙한 신호", "k": 1}, {"n": 10, "t": "능력치 (민첩)", "k": 0}, {"n": 11, "t": "능력치 (힘)", "k": 0}, {"n": 12, "t": "주문 피해", "k": 0}, {"n": 13, "t": "주문 피해", "k": 0}, {"n": 14, "t": "주문 피해", "k": 0}, {"n": 15, "t": "위력적인 주문", "k": 1}, {"n": 16, "t": "능력치 (지능)", "k": 0}, {"n": 17, "t": "주문 및 소환수 피해", "k": 0}, {"n": 18, "t": "주문 및 소환수 피해", "k": 0}, {"n": 19, "t": "강화하는 유해", "k": 1}, {"n": 20, "t": "주문 및 소환수 피해", "k": 0}, {"n": 21, "t": "용기를 주는 인도", "k": 1}, {"n": 22, "t": "능력치 (지능)", "k": 0}, {"n": 23, "t": "능력치 (지능)", "k": 0}], [{"n": 1, "t": "주문 피해", "k": 0}, {"n": 2, "t": "능력치 (지능)", "k": 0}, {"n": 3, "t": "능력치 (지능)", "k": 0}, {"n": 4, "t": "능력치 (지능)", "k": 0}, {"n": 5, "t": "능력치 (지능)", "k": 0}, {"n": 6, "t": "능력치 (지능)", "k": 0}, {"n": 7, "t": "능력치 (지능)", "k": 0}, {"n": 8, "t": "능력치 (지능)", "k": 0}, {"n": 9, "t": "능력치 (지능)", "k": 0}, {"n": 10, "t": "주얼 슬롯", "k": 0}, {"n": 11, "t": "능력치 (지능)", "k": 0}, {"n": 12, "t": "능력치 (지능)", "k": 0}, {"n": 13, "t": "능력치 (지능)", "k": 0}, {"n": 14, "t": "능력치 (지능)", "k": 0}, {"n": 15, "t": "소환수 피해 및 명령 속도", "k": 0}, {"n": 16, "t": "소환수 피해 및 명령 속도", "k": 0}, {"n": 17, "t": "소환수 피해 및 명령 속도", "k": 0}, {"n": 18, "t": "소환수 피해 및 명령 스킬 재사용 대기시간", "k": 0}, {"n": 19, "t": "불사의 집정관", "k": 1}, {"n": 20, "t": "인형사 확률", "k": 0}, {"n": 21, "t": "인형사 확률", "k": 0}, {"n": 22, "t": "인형사 확률", "k": 1}, {"n": 23, "t": "능력치 (지능)", "k": 0}, {"n": 24, "t": "능력치 (지능)", "k": 0}, {"n": 25, "t": "능력치 (지능)", "k": 0}, {"n": 26, "t": "능력치 (지능)", "k": 0}, {"n": 27, "t": "능력치 (지능)", "k": 0}, {"n": 28, "t": "능력치 (지능)", "k": 0}, {"n": 29, "t": "소환수 피해", "k": 0}, {"n": 30, "t": "소환수 피해", "k": 0}, {"n": 31, "t": "명령 스킬 재사용 대기시간", "k": 0}, {"n": 32, "t": "명령 스킬 재사용 대기시간", "k": 0}, {"n": 33, "t": "명령 스킬 피해", "k": 0}, {"n": 34, "t": "명령 복종", "k": 1}, {"n": 35, "t": "능력치 (지능)", "k": 0}, {"n": 36, "t": "능력치 (지능)", "k": 0}, {"n": 37, "t": "소환수 생명력", "k": 0}, {"n": 38, "t": "소환수 생명력", "k": 0}, {"n": 39, "t": "자라나는 무리", "k": 1}, {"n": 40, "t": "능력치 (지능)", "k": 0}, {"n": 41, "t": "능력치 (지능)", "k": 0}, {"n": 42, "t": "인형사 확률", "k": 0}, {"n": 43, "t": "명령 스킬 피해", "k": 0}, {"n": 44, "t": "명령 스킬 피해", "k": 0}], [{"n": 1, "t": "주문 피해", "k": 0}, {"n": 2, "t": "능력치 (지능)", "k": 0}, {"n": 3, "t": "능력치 (지능)", "k": 0}, {"n": 4, "t": "능력치 (지능)", "k": 0}, {"n": 5, "t": "능력치 (지능)", "k": 0}, {"n": 6, "t": "능력치 (지능)", "k": 0}, {"n": 7, "t": "능력치 (지능)", "k": 0}, {"n": 8, "t": "능력치 (지능)", "k": 0}, {"n": 9, "t": "능력치 (지능)", "k": 0}, {"n": 10, "t": "주얼 슬롯", "k": 0}, {"n": 11, "t": "능력치 (지능)", "k": 0}, {"n": 12, "t": "능력치 (지능)", "k": 0}, {"n": 13, "t": "능력치 (지능)", "k": 0}, {"n": 14, "t": "능력치 (지능)", "k": 0}, {"n": 15, "t": "소환수 피해 및 명령 속도", "k": 0}, {"n": 16, "t": "소환수 피해 및 명령 속도", "k": 0}, {"n": 17, "t": "소환수 피해 및 명령 속도", "k": 0}, {"n": 18, "t": "소환수 피해 및 명령 스킬 재사용 대기시간", "k": 0}, {"n": 19, "t": "불사의 집정관", "k": 1}, {"n": 20, "t": "인형사 확률", "k": 0}, {"n": 21, "t": "인형사 확률", "k": 0}, {"n": 22, "t": "인형사 확률", "k": 1}, {"n": 23, "t": "능력치 (지능)", "k": 0}, {"n": 24, "t": "능력치 (지능)", "k": 0}, {"n": 25, "t": "능력치 (지능)", "k": 0}, {"n": 26, "t": "능력치 (지능)", "k": 0}, {"n": 27, "t": "능력치 (지능)", "k": 0}, {"n": 28, "t": "능력치 (지능)", "k": 0}, {"n": 29, "t": "소환수 피해", "k": 0}, {"n": 30, "t": "소환수 피해", "k": 0}, {"n": 31, "t": "명령 스킬 재사용 대기시간", "k": 0}, {"n": 32, "t": "명령 스킬 재사용 대기시간", "k": 0}, {"n": 33, "t": "명령 스킬 피해", "k": 0}, {"n": 34, "t": "명령 복종", "k": 1}, {"n": 35, "t": "능력치 (지능)", "k": 0}, {"n": 36, "t": "능력치 (지능)", "k": 0}, {"n": 37, "t": "소환수 생명력", "k": 0}, {"n": 38, "t": "소환수 생명력", "k": 0}, {"n": 39, "t": "자라나는 무리", "k": 1}, {"n": 40, "t": "능력치 (지능)", "k": 0}, {"n": 41, "t": "능력치 (지능)", "k": 0}, {"n": 42, "t": "인형사 확률", "k": 0}, {"n": 43, "t": "명령 스킬 피해", "k": 0}, {"n": 44, "t": "명령 스킬 피해", "k": 0}, {"n": 45, "t": "인형사 확률", "k": 0}, {"n": 46, "t": "인형사 확률", "k": 1}, {"n": 47, "t": "인형사 확률", "k": 0}, {"n": 48, "t": "인형사 확률", "k": 0}, {"n": 49, "t": "주얼 슬롯", "k": 0}, {"n": 50, "t": "능력치 (지능)", "k": 0}, {"n": 51, "t": "소환수 피해", "k": 0}, {"n": 52, "t": "소환수 피해", "k": 0}, {"n": 53, "t": "소환수 피해", "k": 0}, {"n": 54, "t": "소환수 피해", "k": 0}, {"n": 55, "t": "소환수 피해", "k": 0}, {"n": 56, "t": "공포의 군주", "k": 1}, {"n": 57, "t": "소환수 범위", "k": 0}, {"n": 58, "t": "소환수 범위", "k": 0}, {"n": 59, "t": "소환수 범위", "k": 0}, {"n": 60, "t": "어둠의 오른팔", "k": 1}, {"n": 61, "t": "소환수 피해", "k": 0}, {"n": 62, "t": "소환수 치명타 확률", "k": 0}, {"n": 63, "t": "소환수 치명타 확률", "k": 0}, {"n": 64, "t": "소환수 치명타 확률", "k": 0}, {"n": 65, "t": "악의 손아귀", "k": 1}, {"n": 66, "t": "소환수 피해", "k": 0}, {"n": 67, "t": "엔트로피의 화신", "k": 1}, {"n": 68, "t": "집정관 지속시간", "k": 0}, {"n": 69, "t": "집정관 효과", "k": 0}, {"n": 70, "t": "집정관 지연시간", "k": 0}, {"n": 71, "t": "집정관 지연시간", "k": 0}, {"n": 72, "t": "소생하는 집정관", "k": 1}, {"n": 73, "t": "집정관 지속시간", "k": 0}, {"n": 74, "t": "인내의 집정관", "k": 1}, {"n": 75, "t": "소환수 피해", "k": 0}, {"n": 76, "t": "괴사의 손길", "k": 1}, {"n": 77, "t": "능력치 (지능)", "k": 0}, {"n": 78, "t": "능력치 (지능)", "k": 0}, {"n": 79, "t": "능력치 (지능)", "k": 0}, {"n": 80, "t": "능력치 (지능)", "k": 0}, {"n": 81, "t": "소환수 피해", "k": 0}, {"n": 82, "t": "소환수 기절 축적", "k": 0}, {"n": 83, "t": "파편화하는 힘", "k": 1}, {"n": 84, "t": "소환수 기절 축적", "k": 0}, {"n": 85, "t": "끈질긴 몰락자", "k": 1}, {"n": 86, "t": "소환수 피해", "k": 0}]];window.__AREAS={"G1_2": "클리어펠", "G1_11": "사냥터", "G1_12": "프레이쏜", "G1_13_1": "오검 농지", "G1_15": "오검 저택", "G2_4_1": "케스", "G2_6": "거신의 계곡", "G2_1": "바스티리 외곽", "G2_8": "데샤르", "G2_9_2": "데샤르의 첨탑", "G2_5_1": "마스토돈 불모지", "G3_3": "밀림 유적", "G3_4": "독액 지하실", "G3_6_1": "지콰니의 기계실", "G3_7": "아자크 습지대", "G3_9": "녹아내린 금고", "G3_16": "아고라트", "G4_2_2": "여정의 끝", "G4_3_1": "와카파누 섬", "G4_4_1": "히네코라의 눈", "G4_4_2": "죽음의 전당", "G4_5_1": "버려진 감옥", "P1_5": "울븐홀드", "P2_1": "카리 교차로", "P2_6": "키마", "P3_2": "크리아 마을", "P3_4": "울부짖는 동굴"};window.__RW=[{"id": "G1_2", "what": "보스: 썩은 무리의 베이라", "rew": "냉기 저항 +10%", "tag": "must", "k": "r0"}, {"id": "G1_11", "what": "보스: 까마귀종", "rew": "무기 세트 패시브 포인트 2", "tag": "rec", "k": "r1"}, {"id": "G1_12", "what": "퀘스트: 연무 속의 왕", "rew": "정신력 +30", "tag": "must", "k": "r2"}, {"id": "G1_13_1", "what": "퀘스트: Una's Hut", "rew": "무기 세트 패시브 포인트 2", "tag": "rec", "k": "r3"}, {"id": "G1_15", "what": "보스: Candlemass", "rew": "생명력 최대치 +20", "tag": "must", "k": "r4"}, {"id": "G2_4_1", "what": "보스: Kabala", "rew": "무기 세트 패시브 포인트 2", "tag": "rec", "k": "r5"}, {"id": "G2_6", "what": "메달리온", "rew": "호신부 충전량 30%, 호신부 슬롯 +1 (원작자 선택)", "tag": "must", "k": "r6"}, {"id": "G2_1", "what": "습격당한 야영지", "rew": "2레벨 보조 젬 → 살아 있는 번개", "tag": "must", "k": "r7"}, {"id": "G2_8", "what": "퀘스트: 마지막 편지", "rew": "무기 세트 패시브 포인트 2", "tag": "rec", "k": "r8"}, {"id": "G2_9_2", "what": "Sisters of Garukhan", "rew": "번개 저항 +10%", "tag": "must", "k": "r9"}, {"id": "G2_5_1", "what": "뼈의 성소", "rew": "2레벨 보조 젬 → 지시 I", "tag": "must", "k": "r10"}, {"id": "G3_3", "what": "보스: 강력한 은빛주먹", "rew": "무기 세트 패시브 포인트 2", "tag": "rec", "k": "r11"}, {"id": "G3_4", "what": "오로크 독", "rew": "명상의 독액 영약: 마나 재생 25% (원작자 선택)", "tag": "must", "k": "r12"}, {"id": "G3_6_1", "what": "보스: Blackjaw", "rew": "화염 저항 +10%", "tag": "must", "k": "r13"}, {"id": "G3_7", "what": "보스: Ignagduk", "rew": "정신력 +30", "tag": "must", "k": "r14"}, {"id": "G3_9", "what": "녹아내린 금고", "rew": "재련대 해금", "tag": "rec", "k": "r15"}, {"id": "G3_16", "what": "Blood Sacrifice", "rew": "무기 세트 패시브 포인트 2", "tag": "rec", "k": "r16"}, {"id": "G4_2_2", "what": "하틀린 선장", "rew": "무기 세트 포인트 2 + 13레벨 스킬 젬", "tag": "must", "k": "r17"}, {"id": "G4_3_1", "what": "거대한 백색 괴수", "rew": "카옴의 가르침: 방어도·회피·에너지 보호막 30% (원작자 선택)", "tag": "must", "k": "r18"}, {"id": "G4_4_1", "what": "Navali's Rest", "rew": "최대 마나 5%", "tag": "rec", "k": "r19"}, {"id": "G4_4_2", "what": "하얀 야마", "rew": "무기 세트 패시브 포인트 2", "tag": "rec", "k": "r20"}, {"id": "G4_4_2", "what": "문신 시험 3종", "rew": "타호아 민첩 +5 · 타살리오 지능 +5 · 나마후 힘 +5", "tag": "must", "k": "r21"}, {"id": "G4_5_1", "what": "정의의 여신", "rew": "플라스크 마나 회복 30% (원작자 선택)", "tag": "must", "k": "r22"}, {"id": "P1_5", "what": "보스: Oswin", "rew": "무기 세트 패시브 포인트 2", "tag": "rec", "k": "r23"}, {"id": "P2_1", "what": "보스: Akthi and Anundr", "rew": "무기 세트 패시브 포인트 2", "tag": "rec", "k": "r24"}, {"id": "P2_1", "what": "Molten Shrine", "rew": "생명력 최대치 5%", "tag": "must", "k": "r25"}, {"id": "P3_2", "what": "보스: Lythara", "rew": "정신력 +40", "tag": "must", "k": "r26"}, {"id": "P3_4", "what": "보스: 흉물스러운 설인", "rew": "무기 세트 패시브 포인트 2", "tag": "rec", "k": "r27"}];</script>
 <script>
 (function(){
@@ -3532,7 +3572,7 @@ function winRender(s){if(s.op==null)return; document.getElementById('w-op').text
  if(s.hkfail)warn+='등록 실패한 단축키: '+s.hkfail+' (다른 프로그램이 사용 중) · 위 버튼이나 트레이 메뉴를 쓰세요. ';
  if(s.gameadmin&&!s.admin)warn+='게임이 관리자 권한으로 실행 중입니다. 단축키가 안 들으면 트레이 메뉴 [관리자 권한으로 다시 실행]을 누르세요.';
  document.body.classList.toggle('peek',!!s.peek); document.body.classList.toggle('frameless',!!s.frameless);
- var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.2.7 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.2.7'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
+ var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.3.1 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.3.1'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
  var pk=s.peekkey||'';
  if(warn){k.textContent=warn;k.classList.add('warn')}
  else if(s.ct&&pk){k.textContent=s.peek?'조작 가능 ('+pk+' 누르는 중) · 손을 떼면 다시 클릭 통과':'클릭 통과 중 · '+pk+' 키를 누르고 있는 동안 오버레이를 조작할 수 있습니다';k.classList.remove('warn')}
@@ -3617,7 +3657,11 @@ var BIOME={
 };
 var VBH=158, LIFT=7;
 function bio(b){return typeof b==='string'?(BIOME[b]||BIOME.a1):BIOME.a1}
-function P(x,y){var t=Math.max(0,Math.min(1,y/165)),s=0.80+0.20*t;return [130+(x-130)*s,24+y*0.73]}
+var VW={rot:+(LS.getItem('ag_rot')||0),fx:LS.getItem('ag_fx')==='1',fy:LS.getItem('ag_fy')==='1'},FIT={k:1,dx:0,dy:0},EXT=null;
+function T(x,y){var u=x-130,v=y-82.5;if(VW.fx)u=-u;if(VW.fy)v=-v;var a=VW.rot*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+ var X=u*c-v*s,Y=u*s+v*c;if(EXT){EXT[0]=Math.min(EXT[0],X);EXT[1]=Math.max(EXT[1],X);EXT[2]=Math.min(EXT[2],Y);EXT[3]=Math.max(EXT[3],Y)}
+ return [130+FIT.dx+X*FIT.k,82.5+FIT.dy+Y*FIT.k]}
+function P(x,y){var q=T(x,y);x=q[0];y=q[1];var t=Math.max(0,Math.min(1,y/165)),s=0.80+0.20*t;return [130+(x-130)*s,24+y*0.73]}
 function f1(v){return Math.round(v*10)/10}
 function pp(x,y){var p=P(x,y);return f1(p[0])+','+f1(p[1])}
 function projPts(str,dy){dy=dy||0;var n=String(str).trim().split(/[\s,]+/).map(Number),o=[];for(var i=0;i+1<n.length;i+=2){var p=P(n[i],n[i+1]);o.push(f1(p[0])+','+f1(p[1]+dy))}return o.join(' ')}
@@ -3630,7 +3674,8 @@ function rectPts(x,y,w,h,rx){var c=Math.min(rx==null?6:rx,w/3,h/3)*0.7;return [x
 var L=null, uid=0;
 function reset(){L={shadow:[],cliff:[],top:[],pit:[],ground:[],route:[],pin:[],label:[]}}
 function tw(t,fs){var w=12;for(var i=0;i<t.length;i++)w+=t.charCodeAt(i)>127?fs*0.98:fs*0.6;return w}
-function terrain(raw,b){var t=bio(b),top=projPts(raw),low=projPts(raw,LIFT);
+function terrain(raw,b){if(L.measure){var n=String(raw).trim().split(/[\s,]+/).map(Number);for(var i=0;i+1<n.length;i+=2)T(n[i],n[i+1]);return}
+ var t=bio(b),top=projPts(raw),low=projPts(raw,LIFT);
  L.shadow.push('<polygon points="'+projPts(raw,LIFT+5)+'" fill="#000" opacity=".7" filter="url(#agBlur)"/>');
  L.cliff.push('<polygon points="'+low+'" fill="'+t.side+'" stroke="#000" stroke-width="1"/>');
  // vertical faces: connect top & low edges for the front-facing segments
@@ -3641,7 +3686,7 @@ function terrain(raw,b){var t=bio(b),top=projPts(raw),low=projPts(raw,LIFT);
 function pit(raw){var id='agp'+(uid++),top=projPts(raw);
  L.pit.push('<clipPath id="'+id+'"><polygon points="'+top+'"/></clipPath><polygon points="'+top+'" fill="#2a2018"/><polygon points="'+projPts(raw,5)+'" fill="#040303" clip-path="url(#'+id+')"/><polygon points="'+top+'" fill="none" stroke="#000" stroke-width="1.2"/>')}
 function label(gx,gy,above,t,color,border,ay){var fs=9.2,w=Math.max(26,tw(t,fs)),h=fs+6;L.label.push({x:gx,y:above?gy-30-h/2:gy+12+h/2,w:w,h:h,t:t,c:color||'#f4ead2',b:border||'#8a6a2a',ax:gx,ay:ay})}
-function pin(x,y,lbl,dy,inner,color,lc){var g=P(x,y),X=f1(g[0]),Y=f1(g[1]),iy=f1(g[1]-15);
+function pin(x,y,lbl,dy,inner,color,lc){if(L.measure||!SHOW[L.cat])return;var g=P(x,y),X=f1(g[0]),Y=f1(g[1]),iy=f1(g[1]-15);
  L.pin.push({y:g[1],x:g[0],iy:g[1]-15,s:'<g><ellipse cx="'+X+'" cy="'+Y+'" rx="7" ry="2.6" fill="#000" opacity=".6"/><line x1="'+X+'" y1="'+Y+'" x2="'+X+'" y2="'+(iy+5)+'" stroke="'+color+'" stroke-width="1.6" opacity=".9"/><circle cx="'+X+'" cy="'+Y+'" r="1.6" fill="'+color+'"/>'+
   '<g transform="translate('+X+' '+iy+') scale(1.55)">'+inner+'</g></g>'});
  if(lbl)label(g[0],g[1],dy<0,lbl,lc||color,color,g[1]-15)}
@@ -3659,16 +3704,16 @@ var S={
   else L.route.push('<path d="'+q+'" fill="none" stroke="'+c+'" stroke-width="'+(w+5)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".18"/><path d="'+q+'" fill="none" stroke="#000" stroke-width="'+(w+2.2)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/><path d="'+q+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#'+mk+')"/>');
   return ''},
  dir:function(t){L.dir=t;return ''},
- tag:function(x,y,t,color){var g=P(x,y);var fs=9.2,w=Math.max(26,tw(t,fs)),h=fs+6;L.label.push({x:g[0],y:g[1],w:w,h:h,t:t,c:'#e8dcc0',b:'#5a4a30'});return ''},
- start:function(x,y,l,dy){if(l==null)l='입구';if(dy==null)dy=-14;var wp=/거점|포탈|마을|카라반|선착장|WP|Town|Portal|Caravan|Dock|Camp/i.test(l);
+ tag:function(x,y,t,color){if(L.measure||!SHOW.note)return '';var g=P(x,y);var fs=9.2,w=Math.max(26,tw(t,fs)),h=fs+6;L.label.push({x:g[0],y:g[1],w:w,h:h,t:t,c:'#e8dcc0',b:'#5a4a30'});return ''},
+ start:function(x,y,l,dy){L.cat='start';if(l==null)l='입구';if(dy==null)dy=-14;var wp=/거점|포탈|마을|카라반|선착장|WP|Town|Portal|Caravan|Dock|Camp/i.test(l);
   pin(x,y,l,dy,DISC('#0f2a12','#58d36b',wp?'<polygon points="0,-3.8 2.6,0 0,3.8 -2.6,0" fill="#e4ffe8"/>':'<path d="M-1.6 3.4V-3.4L2.8 -1.6L-1.6 0.2" fill="#e4ffe8" stroke="#e4ffe8" stroke-width=".7" stroke-linejoin="round"/>'),'#58d36b','#c9f5cf');return ''},
- exit:function(x,y,l,dy){if(l==null)l='출구';if(dy==null)dy=14;
+ exit:function(x,y,l,dy){L.cat='exit';if(l==null)l='출구';if(dy==null)dy=14;
   pin(x,y,l,dy,DISC('#2b1c04','#ffb53c','<path d="M-2.8 3.2V0A2.8 2.8 0 0 1 2.8 0V3.2Z" fill="#fff1c9"/><circle cx="1.2" cy="1.4" r=".5" fill="#2b1c04"/>'),'#ffb53c','#ffe2a8');return ''},
- hint:function(x,y,l,dy){if(l==null)l='힌트';if(dy==null)dy=-14;
+ hint:function(x,y,l,dy){L.cat='hint';if(l==null)l='힌트';if(dy==null)dy=-14;
   pin(x,y,l,dy,DISC('#262219','#f1ead6','<rect x="-.8" y="-3.6" width="1.6" height="4.6" rx=".7" fill="#fff8e6"/><circle cy="2.7" r=".95" fill="#fff8e6"/>'),'#f1ead6','#fff8e6');return ''},
- boss:function(x,y,l,dy){if(l==null)l='보스';if(dy==null)dy=14;var perm=/\+2|\+10%|\+20|\+30|재련|지느러미|모루|전직|패시브|정신력|냉저|화저|생명|여신|까마귀종|오로크 독|이그나그두크/i.test(l);
+ boss:function(x,y,l,dy){L.cat='boss';if(l==null)l='보스';if(dy==null)dy=14;var perm=/\+2|\+10%|\+20|\+30|재련|지느러미|모루|전직|패시브|정신력|냉저|화저|생명|여신|까마귀종|오로크 독|이그나그두크/i.test(l);
   pin(x,y,l,dy,(perm?'<circle r="8.6" fill="none" stroke="#ffd54a" stroke-width=".9" stroke-dasharray="2 1.4"/>':'')+DISC('#3a0b06','#ff5a3c','<circle cy="-.8" r="2.6" fill="#ffd9cf"/><rect x="-1.5" y="1.2" width="3" height="1.7" rx=".5" fill="#ffd9cf"/><circle cx="-1" cy="-.9" r=".7" fill="#3a0d08"/><circle cx="1" cy="-.9" r=".7" fill="#3a0d08"/>'),'#ff5a3c',perm?'#ffe08a':'#ffc9bc');return ''},
- reward:function(x,y,l,dy){if(l==null)l='보상';if(dy==null)dy=14;var season=/시즌|쥬얼러★/i.test(l),perm=!season&&/\+1|\+2|\+5%|\+10%|\+20|\+30%|유물 제단|패시브|오로크 독|모루/i.test(l);
+ reward:function(x,y,l,dy){L.cat='reward';if(l==null)l='보상';if(dy==null)dy=14;var season=/시즌|쥬얼러★/i.test(l),perm=!season&&/\+1|\+2|\+5%|\+10%|\+20|\+30%|유물 제단|패시브|오로크 독|모루/i.test(l);
   var c=season?'#8fd14f':(perm?'#ffd54a':'#d0893f'),f=season?'#142409':(perm?'#2e2204':'#2a1607');
   var gl=perm?'<polygon points="0,-3.6 1.05,-1.1 3.6,-1 1.6,.7 2.2,3.3 0,1.9 -2.2,3.3 -1.6,.7 -3.6,-1 -1.05,-1.1" fill="'+c+'"/>':'<rect x="-3.2" y="-1" width="6.4" height="4" rx=".6" fill="'+c+'"/><path d="M-3.2 -1V-1.6A3.2 2 0 0 1 3.2 -1.6V-1Z" fill="'+c+'" opacity=".8"/><rect x="-.6" y="-.4" width="1.2" height="1.6" fill="'+f+'"/>';
   pin(x,y,l,dy,DISC(f,c,gl),c);return ''},
@@ -3698,14 +3743,19 @@ var defs='<defs><filter id="agBlur" x="-20%" y="-20%" width="140%" height="140%"
  '<linearGradient id="agSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#030303"/><stop offset=".35" stop-color="#0b0907"/><stop offset="1" stop-color="#17110b"/></linearGradient>'+
  '<radialGradient id="agVig" cx="50%" cy="55%" r="72%"><stop offset="65%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity=".7"/></radialGradient>'+
  Object.keys(PAL).map(function(k){return '<marker id="agmk-'+k+'" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4.2" markerHeight="4.2" orient="auto-start-reverse"><path d="M0.5 0.5L9.5 5L0.5 9.5L3 5Z" fill="'+PAL[k]+'" stroke="#000" stroke-width=".8"/></marker>'}).join('')+'</defs>';
-function compose(f){reset();uid=0;if(f)f();else{S.rect(24,24,212,120);S.start(44,120);S.exit(214,42)}
+var SHOW={start:1,exit:1,boss:1,reward:1,hint:1,note:1};try{var sv=JSON.parse(LS.getItem('ag_show')||'null');if(sv)for(var k in sv)SHOW[k]=sv[k]}catch(e){}
+function compose(f){var draw=function(){if(f)f();else{S.rect(24,24,212,120);S.start(44,120);S.exit(214,42)}};
+ FIT={k:1,dx:0,dy:0};EXT=[1e9,-1e9,1e9,-1e9];reset();L.measure=1;draw();var e=EXT;EXT=null;
+ if(e[0]<e[1]){var k=Math.min(236/(e[1]-e[0]),146/(e[3]-e[2]),1.15);FIT={k:k,dx:-(e[0]+e[1])/2*k,dy:-(e[2]+e[3])/2*k+4}}
+ reset();uid=0;draw();
+ var n0=P(130,82.5),n1=P(130,62.5),na=Math.atan2(n1[0]-n0[0],-(n1[1]-n0[1]))*180/Math.PI;
  L.pin.sort(function(a,b){return a.y-b.y});
  return '<svg viewBox="0 0 260 '+VBH+'" xmlns="http://www.w3.org/2000/svg">'+defs+'<rect width="260" height="'+VBH+'" fill="url(#agSky)"/>'+
   L.shadow.join('')+L.cliff.join('')+L.top.join('')+L.pit.join('')+L.ground.join('')+L.route.join('')+L.pin.map(function(p){return p.s}).join('')+placeLabels()+
   '<rect width="260" height="'+VBH+'" fill="url(#agVig)" pointer-events="none"/>'+dirBanner(L.dir)+
-  '<g opacity=".95"><circle cx="246" cy="14" r="8.5" fill="url(#agPlate)" stroke="#c9a24f" stroke-width=".9"/><path d="M246 7.4L248.4 13.6L246 12.2L243.6 13.6Z" fill="#ffd86b"/><text x="246" y="19.3" font-size="5.4" font-weight="800" fill="#e8dcc0" text-anchor="middle">N</text></g></svg>'}
+  '<g opacity=".95"><circle cx="246" cy="14" r="8.5" fill="url(#agPlate)" stroke="#c9a24f" stroke-width=".9"/><g transform="rotate('+f1(na)+' 246 14)"><path d="M246 6.6L248.6 14L246 12.6L243.4 14Z" fill="#ffd54a"/><path d="M246 21.4L248.6 14L246 15.4L243.4 14Z" fill="#6b5a3a"/></g><text x="246" y="16" font-size="4.6" font-weight="800" fill="#fff" text-anchor="middle" transform="rotate('+f1(na)+' 246 14) translate(0 -9.6)">N</text></g></svg>'}
 
-var D=window.ACT_DATA(S,wallHug), Z=D.ZONES;
+var D=window.ACT_DATA(S,wallHug), Z=D.ZONES, EX=window.ACT_EXTRA||{AREA:{},XP:[],TIPS:{}};
 function esc(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 var CONF={certain:['확정','c1'],high:['높음','c2'],medium:['보통','c3'],random:['랜덤','c4']};
 function seedOf(id){return LS.getItem('ag_seed_'+id)==='B'?'B':'A'}
@@ -3716,16 +3766,17 @@ var cur=Math.max(0,Math.min(Z.length-1,+(LS.getItem('ag_cur')||0))), act=Z[cur].
 var follow=document.getElementById('ag-follow'); follow.checked=LS.getItem('ag_follow')!=='0';
 follow.onchange=function(){LS.setItem('ag_follow',follow.checked?'1':'0')};
 function row(lab,cls,txt){return txt?'<div class="ag-r '+cls+'"><span>'+lab+'</span><div>'+esc(txt)+'</div></div>':''}
-function render(){var z=Z[cur];act=z.act;LS.setItem('ag_cur',cur);
+function render(){oldMode(false);var z=Z[cur];act=z.act;LS.setItem('ag_cur',cur);
  document.querySelectorAll('#ag-acts button').forEach(function(b){b.classList.toggle('on',+b.getAttribute('data-a')===act)});
  var cf=CONF[D.ZONE_CONF[z.id]]||null;
  document.getElementById('ag-name').textContent=z.name;
- document.getElementById('ag-meta').innerHTML=esc(D.ACTS[z.act].label+' · '+z.step+'단계 · '+(z.lv||''))+(z.optional?' <em class="ag-opt">'+esc(z.optional)+'</em>':'')+(cf?' <em class="ag-cf '+cf[1]+'" title="지도 도식이 실제와 맞을 가능성">도식 '+cf[0]+'</em>':'');
+ document.getElementById('ag-meta').innerHTML=esc(D.ACTS[z.act].label+' · '+z.step+'단계 · '+(z.lv||''))+(EX.XP.indexOf(z.id)>=0?' <em class="ag-xp" title="경험치를 모으기 좋은 지역">경험치 ★</em>':'')+(z.optional?' <em class="ag-opt">'+esc(z.optional)+'</em>':'')+(cf?' <em class="ag-cf '+cf[1]+'" title="지도 도식이 실제와 맞을 가능성">도식 '+cf[0]+'</em>':'');
  var sm=D.SEED_META[z.id],sd=document.getElementById('ag-seed');
  if(sm){var s=seedOf(z.id);sd.innerHTML='<button data-s="A"'+(s==='A'?' class="on"':'')+'>'+esc(sm.aKo)+'</button><button data-s="B"'+(s==='B'?' class="on"':'')+'>'+esc(sm.bKo)+'</button>';sd.hidden=false;
   sd.querySelectorAll('button').forEach(function(b){b.onclick=function(){LS.setItem('ag_seed_'+z.id,b.getAttribute('data-s'));render()}})} else {sd.hidden=true;sd.innerHTML=''}
- document.getElementById('ag-map').innerHTML=mapSVG(z);
- document.getElementById('ag-info').innerHTML=row('힌트','h',z.hint)+row('진행','rt',z.route)+row('영구 보상','pm',z.perm)+row('보상','fx',z.fixed)+row('리그 보상','lg',z.league);
+ document.getElementById('ag-map').innerHTML=mapSVG(z); zoomApply();
+ var aid=EX.AREA[z.id],rl=document.getElementById('ag-real');rl.hidden=!aid;if(aid)rl.href='https://www.poe2way.com/maps/'+aid;
+ document.getElementById('ag-info').innerHTML=row('힌트','h',z.hint)+row('진행','rt',z.route)+row('영구 보상','pm',z.perm)+row('보상','fx',z.fixed)+row('리그 보상','lg',z.league)+((EX.TIPS[z.id]||[]).length?'<div class="ag-r tp"><span>공략 팁</span><div><ul>'+EX.TIPS[z.id].map(function(t){return '<li>'+esc(t)+'</li>'}).join('')+'</ul></div></div>':'');
  var dn=document.getElementById('ag-done');dn.checked=isDone(z.id);
  var list=Z.filter(function(q){return q.act===act});
  document.getElementById('ag-list').innerHTML=list.map(function(q){var bd=(q.permShort?'<i class="pm">'+esc(q.permShort)+'</i>':'')+(q.leagueShort?'<i class="lg">'+esc(q.leagueShort)+'</i>':'');
@@ -3734,10 +3785,37 @@ function render(){var z=Z[cur];act=z.act;LS.setItem('ag_cur',cur);
  var c=document.querySelector('#ag-list .cur'); if(c&&pane.classList.contains('on')&&c.scrollIntoView)c.scrollIntoView({block:'nearest'});
 }
 Z.forEach(function(z,i){z.index=i});
+var ZM={z:1,cx:130,cy:VBH/2};
+function zoomApply(){var sv=document.querySelector('#ag-map svg');if(!sv)return;var w=260/ZM.z,h=VBH/ZM.z;
+ ZM.cx=Math.max(w/2,Math.min(260-w/2,ZM.cx));ZM.cy=Math.max(h/2,Math.min(VBH-h/2,ZM.cy));sv.setAttribute('viewBox',f1(ZM.cx-w/2)+' '+f1(ZM.cy-h/2)+' '+f1(w)+' '+f1(h));
+ document.getElementById('ag-zv').textContent=ZM.z>1.01?Math.round(ZM.z*100)+'%':'전체 보기'}
+function zoomBy(m){ZM.z=Math.max(1,Math.min(4,ZM.z*m));zoomApply()}
+document.getElementById('ag-zin').onclick=function(){zoomBy(1.4)};document.getElementById('ag-zout').onclick=function(){zoomBy(1/1.4)};
+document.getElementById('ag-zv').onclick=function(){ZM={z:1,cx:130,cy:VBH/2};zoomApply()};
+var mapBox=document.getElementById('ag-map');
+mapBox.addEventListener('wheel',function(e){e.preventDefault();zoomBy(e.deltaY<0?1.2:1/1.2)},{passive:false});
+var pan=null;mapBox.addEventListener('mousedown',function(e){if(e.button!==0)return;pan={x:e.clientX,y:e.clientY,cx:ZM.cx,cy:ZM.cy};e.preventDefault()});
+window.addEventListener('mousemove',function(e){if(!pan)return;var r=mapBox.getBoundingClientRect(),k=260/ZM.z/r.width;ZM.cx=pan.cx-(e.clientX-pan.x)*k;ZM.cy=pan.cy-(e.clientY-pan.y)*k;zoomApply()});
+window.addEventListener('mouseup',function(){pan=null});
+var rotIn=document.getElementById('ag-rot'),rotV=document.getElementById('ag-rotv');
+function viewSave(){LS.setItem('ag_rot',VW.rot);LS.setItem('ag_fx',VW.fx?'1':'0');LS.setItem('ag_fy',VW.fy?'1':'0');
+ rotIn.value=VW.rot;rotV.textContent=VW.rot+'°';document.getElementById('ag-fx').classList.toggle('on',VW.fx);document.getElementById('ag-fy').classList.toggle('on',VW.fy)}
+var rotT=0;rotIn.oninput=function(){VW.rot=+rotIn.value;rotV.textContent=VW.rot+'°';clearTimeout(rotT);rotT=setTimeout(function(){viewSave();render()},30)};
+document.getElementById('ag-rl').onclick=function(){VW.rot=((VW.rot-45+540)%360)-180;viewSave();render()};
+document.getElementById('ag-fx').onclick=function(){VW.fx=!VW.fx;viewSave();render()};
+document.getElementById('ag-fy').onclick=function(){VW.fy=!VW.fy;viewSave();render()};
+document.getElementById('ag-reset').onclick=function(){VW={rot:0,fx:false,fy:false};ZM={z:1,cx:130,cy:VBH/2};viewSave();render()};
+viewSave();
+var icb=document.getElementById('ag-icons');
+function iconsUI(){icb.querySelectorAll('button[data-c]').forEach(function(b){b.classList.toggle('on',!!SHOW[b.getAttribute('data-c')])});
+ var n=Object.keys(SHOW).filter(function(k){return SHOW[k]}).length;document.getElementById('ag-icn').textContent=n+'/6'}
+icb.querySelectorAll('button[data-c]').forEach(function(b){b.onclick=function(){var c=b.getAttribute('data-c');SHOW[c]=SHOW[c]?0:1;LS.setItem('ag_show',JSON.stringify(SHOW));iconsUI();render()}});
+iconsUI();
+document.getElementById('ag-donext').onclick=function(){setDone(Z[cur].id,true);if(cur<Z.length-1)cur++;render()};
 document.getElementById('ag-done').onchange=function(e){setDone(Z[cur].id,e.target.checked);render()};
 document.getElementById('ag-prev').onclick=function(){if(cur>0){cur--;render()}};
 document.getElementById('ag-next').onclick=function(){if(cur<Z.length-1){cur++;render()}};
-document.querySelectorAll('#ag-acts button').forEach(function(b){b.onclick=function(){var a=+b.getAttribute('data-a');for(var i=0;i<Z.length;i++)if(Z[i].act===a&&!isDone(Z[i].id)){cur=i;return render()}for(i=0;i<Z.length;i++)if(Z[i].act===a){cur=i;return render()}}});
+document.querySelectorAll('#ag-acts button').forEach(function(b){b.onclick=function(){var a=+b.getAttribute('data-a');if(a===9)return oldMode(true);for(var i=0;i<Z.length;i++)if(Z[i].act===a&&!isDone(Z[i].id)){cur=i;return render()}for(i=0;i<Z.length;i++)if(Z[i].act===a){cur=i;return render()}}});
 // ---------- zone matching from the game log ----------
 function norm(r){return String(r||'').trim().replace(/\(\s*\d+(?:차|st|nd|rd|th)\s*\)/gi,'').replace(/\(\s*(?:과거|past)\s*\)/gi,'').replace(/^the\s+/i,'').replace(/[^0-9a-zA-Z가-힣]/g,'').toLowerCase()}
 var KEY={};function reg(k,z){if(!k)return;(KEY[k]=KEY[k]||[]).indexOf(z)<0&&KEY[k].push(z)}
@@ -3749,13 +3827,24 @@ function match(name){var k=norm(name);if(!k||k.length<2)return null;var c=KEY[k]
  var nx=c.filter(function(z){return z.index>=cur&&!isDone(z.id)});if(nx.length)return nx[0];
  var nd=c.filter(function(z){return !isDone(z.id)});return nd.length?nd[0]:c[c.length-1]}
 var here=-1,lastKey='';
+function pick(c){if(!c||!c.length)return null;if(c.length===1)return c[0];
+ var nx=c.filter(function(z){return z.index>=cur&&!isDone(z.id)});if(nx.length)return nx[0];
+ var nd=c.filter(function(z){return !isDone(z.id)});return nd.length?nd[0]:c[c.length-1]}
 window.__actZone=function(s){var nm=s.scene||'';if(!nm&&s.area&&window.__AREAS)nm=window.__AREAS[s.area]||'';
- var key=nm+'|'+(s.scene?'':s.area||'');if(!nm||key===lastKey)return;lastKey=key;
- var z=match(nm);var tabBtn=document.querySelector('.tabs button[data-t="4"]');
+ var key=nm+'|'+(s.area||'');if((!nm&&!s.area)||key===lastKey)return;lastKey=key;
+ var z=s.area?pick(Z.filter(function(q){return EX.AREA[q.id]===s.area})):null; if(!z)z=match(nm);var tabBtn=document.querySelector('.tabs button[data-t="4"]');
  if(!z){here=-1;if(tabBtn)tabBtn.classList.remove('cur');render();return}
  if(here>=0&&z.index>here&&Z[here])setDone(Z[here].id,true); // leaving a zone forward marks it done
  here=z.index;if(tabBtn)tabBtn.classList.add('cur');
  if(follow.checked)cur=z.index;render()};
+
+function oldMode(on){var o=document.getElementById('ag-old');if(!o)return;
+ document.querySelector('#pane4 .ag-card').hidden=on;document.getElementById('ag-list').hidden=on;o.hidden=!on;
+ if(on){document.querySelectorAll('#ag-acts button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-a')==='9')});
+  if(!o.innerHTML){var O=window.ACT_OLD||[],h='<p class="ag-oldnote">0.5 시절 5~7막(막간) 진행 요약입니다. 1.0 정식 출시 후 바뀌거나 없어질 수 있어 참고용으로만 둡니다.</p>';
+   O.forEach(function(g,gi){h+='<details class="ag-og"'+(gi===0?' open':'')+'><summary>'+esc(g.t)+' <small>'+g.z.length+'구역</small></summary><ol>';
+    g.z.forEach(function(r){h+='<li><b>'+esc(r[0])+'</b><div>'+esc(r[1])+'</div>'+(r[2]?'<div class="ag-orw">보상 · '+esc(r[2])+'</div>':'')+'</li>'});h+='</ol></details>'});
+   o.innerHTML=h}}}
 window.__actShown=function(){render()};
 render();
 })();
