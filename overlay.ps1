@@ -106,7 +106,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     const uint SWP_FLAGS = 0x0001 | 0x0002 | 0x0010; // NOSIZE|NOMOVE|NOACTIVATE
 
     IntPtr target = IntPtr.Zero;
-    int opacity = 90;          // percent
+    int opacity = 100;         // percent (start fully visible)
     bool clickThrough = false, onTop = true, hidden = false;
     NotifyIcon tray;
     ToolStripMenuItem autoItem;

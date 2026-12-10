@@ -77,6 +77,19 @@ body.hidedone .rw input:checked{} body.hidedone .rw.done{display:none}
 .rx{position:fixed;left:0;right:0;bottom:0;z-index:6;background:linear-gradient(#1d160e,#0e0b08);border-top:1px solid var(--gold);padding:5px 8px;display:flex;gap:5px;align-items:center}
 .rx .lab{color:#e2c47c;font-weight:800;font-size:12.5px;white-space:nowrap}
 .rx button{flex:1}
+#rx-sel{flex:1;min-width:0;height:30px;background:#070606;color:#f0e6d2;border:1px solid var(--gold3,#7a5f2c);font:inherit;font-size:12.5px;padding:0 6px}
+.rx button.rxc{flex:0 0 auto;padding:0 12px} .rx button.rxm{flex:0 0 32px;width:32px;padding:0;font-size:14px}
+#rx-pan{position:fixed;left:6px;right:6px;z-index:7;max-height:60vh;display:flex;flex-direction:column;border:1px solid var(--gold);background:linear-gradient(#1d160e,#0b0908);box-shadow:0 -6px 24px rgba(0,0,0,.8)}
+#rx-pan[hidden]{display:none}
+.rp-h{display:flex;align-items:center;justify-content:space-between;padding:6px 9px;border-bottom:1px solid rgba(201,162,79,.25);color:#e2c47c;font-size:13px} .rp-h button{padding:0 8px;height:22px}
+#rp-list{overflow-y:auto;flex:1;min-height:0}
+.rp-i{display:grid;grid-template-columns:1fr auto;gap:2px 6px;padding:6px 9px;border-bottom:1px solid rgba(201,162,79,.12)} .rp-i.cur{background:rgba(201,162,79,.08)}
+.rp-i b{font-size:12.5px;color:#f0e6d2} .rp-i code{grid-column:1/2;font-family:Consolas,monospace;font-size:11.5px;color:#9fd46a;word-break:break-all}
+.rp-i .bt{grid-row:1/3;grid-column:2;display:flex;gap:3px;align-items:center} .rp-i .bt button{padding:0 7px;height:24px;font-size:11.5px}
+.rp-empty{padding:10px;color:var(--dim);font-size:12px}
+.rp-f{padding:7px 9px;border-top:1px solid rgba(201,162,79,.25);display:flex;flex-direction:column;gap:4px}
+.rp-f input,.rp-f textarea{background:#070606;border:1px solid var(--gold3,#7a5f2c);color:#f0e6d2;padding:4px 7px;font:inherit;font-size:12.5px;resize:vertical} .rp-f textarea{font-family:Consolas,monospace}
+.rp-b{display:flex;gap:5px;align-items:center} .rp-b span{flex:1;font-size:11.5px;color:var(--dim)} .rp-b button{padding:0 12px;height:26px}
 .rx code{display:none}
 .keys{font-size:11.5px;color:#7d725f;padding:12px 8px 10px}
 #st-area{display:none;margin-top:4px;padding:4px 7px;border:1px solid var(--line);background:rgba(200,162,80,.10);font-size:13px}
@@ -296,6 +309,13 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
 .ag-vbar button{white-space:nowrap;padding:2px 6px;font-size:11px;flex:none}
 .ag-vbar input[type=range]{min-width:40px}
 .ag-rl2{white-space:nowrap;font-size:11px}#ag-rotv{min-width:30px;font-size:11px;white-space:nowrap}
+.ag-guide{margin-top:5px;padding:6px 9px 4px;border:1px solid var(--line);border-left:3px solid #c9a24f;background:rgba(10,8,6,.6)}
+.ag-guide[hidden]{display:none}
+.ag-gh{font-size:12px;font-weight:800;color:#c9a24f;margin-bottom:3px}.ag-gh small{font-weight:400;color:#6e6556;font-size:10.5px;margin-left:5px}
+.ag-guide ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.ag-guide li{display:flex;align-items:baseline;gap:6px;font-size:12.5px;line-height:1.45;color:#e4dac4}
+.ag-guide li i{flex:none;width:7px;height:7px;border-radius:50%;transform:translateY(-1px)}
+.ag-guide li em{flex:none;font-style:normal;font-size:10.5px;color:#8c7f68;min-width:44px}
 
 .hero .art{display:none}
 #wbar,#wgrip{display:none!important} body.frameless #wbar{display:flex!important} body.frameless #wgrip{display:block!important}
@@ -343,6 +363,7 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
   <div class="ag-mapw"><div id="ag-map"></div>
    <div class="ag-ddw"><button id="ag-dd" title="지도에 표시할 아이콘 고르기"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.4"/><circle cx="5" cy="4" r="1.6" fill="#141416" stroke="currentColor" stroke-width="1.2"/><circle cx="11" cy="8" r="1.6" fill="#141416" stroke="currentColor" stroke-width="1.2"/><circle cx="7" cy="12" r="1.6" fill="#141416" stroke="currentColor" stroke-width="1.2"/></svg> 아이콘 <b id="ag-icn">8/8</b> <i>▴</i></button><div id="ag-ddp" hidden></div></div>
    <div class="ag-zoom"><button id="ag-zout" title="축소">−</button><button id="ag-zv" title="전체 보기">전체 보기</button><button id="ag-zin" title="확대">＋</button></div></div>
+  <div id="ag-guide" class="ag-guide" hidden></div>
   <div class="ag-vbar"><button id="ag-rl" title="45° 회전">↻</button><button id="ag-fx">좌우 반전</button><button id="ag-fy">상하 반전</button><span class="ag-rl2">회전</span><input type="range" id="ag-rot" min="-180" max="180" step="5" value="0"><b id="ag-rotv">0°</b><button id="ag-reset">초기화</button><button id="ag-3d" title="실제 지형 → 도식 → 입체 도식 순서로 전환">지형</button></div>
   <div id="ag-info"></div>
   <div class="ag-dnrow"><button id="ag-undo" hidden title="이 구역 완료 표시 지우기">완료 취소</button><button id="ag-donext">완료하고 다음 →</button></div>
@@ -3520,17 +3541,20 @@ button.ok{background:linear-gradient(#2a5a3c,#12301f);border-color:#3f9c66}
 <circle cx="-2213" cy="-15208" r="34" fill="#2a251e" stroke="#5a4e3c" stroke-width="10"/>
 </svg></div></details>
 </section>
-<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.5.2</span></div>
+<div class="keys">반반 색으로 칠해진 젬은 두 능력치를 함께 요구하는 젬입니다.<br><span id="verline">화면 v1.5.5</span></div>
 </main>
 <div id="updbar" hidden><div class="ub-t"><b id="ub-h">업데이트</b><span id="ub-m"></span></div><div class="ub-p"><i id="ub-bar"></i></div><div class="ub-b"><button id="ub-now">지금 재시작</button><button id="ub-later">나중에</button><button id="ub-close">닫기</button></div></div>
 <div id="wgrip" title="끌어서 창 크기 조절"></div>
+<div id="rx-pan" hidden>
+ <div class="rp-h"><b>정규식 메모장</b><button id="rp-x" title="닫기">✕</button></div>
+ <div id="rp-list"></div>
+ <div class="rp-f"><input id="rp-name" type="text" maxlength="30" placeholder="이름 (예: 이속 신발, 젬 상인)"><textarea id="rp-text" rows="2" placeholder="정규식 붙여넣기 또는 입력"></textarea>
+  <div class="rp-b"><span id="rp-cnt">0자</span><button id="rp-cancel" hidden>취소</button><button id="rp-save">저장</button></div></div>
+</div>
 <div class="rx">
 <div class="rx-ctl"><span class="lab">창</span><button data-w="opdn" title="투명도 낮추기 (Ctrl+Alt+↓ 또는 Ctrl+Alt+PgDn)">−</button><span id="w-op" class="wv">—%</span><button data-w="opup" title="투명도 높이기 (Ctrl+Alt+↑ 또는 Ctrl+Alt+PgUp)">+</button><button data-w="top" id="w-top" class="tg" title="항상 위 (Ctrl+Alt+T)">항상 위</button><button data-w="ct" id="w-ct" class="tg" title="클릭 통과 (Ctrl+Alt+X). 켜면 오버레이를 클릭할 수 없으니 끌 때는 Ctrl+Alt+X 또는 트레이 메뉴를 쓰세요.">클릭 통과</button></div>
 <div id="w-keys" class="wkeys">단축키: Ctrl+Alt+↑/↓(또는 PgUp/PgDn) 투명도 · Ctrl+Alt+X 클릭 통과 · Ctrl+Alt+T 항상 위 · Ctrl+Alt+H 숨기기</div>
-<div class="rx-rg"><span class="lab">정규식</span>
-<code id="r1">문.스|문.피|수.*\+|(소환수|동료).*증가|신력.*(\+|\%)|이동|목걸이</code>
-<code id="r2">수.*\+|(소환수|동료).*증가|신력.*(\+|\%)|이동|목걸이</code>
-<button data-r="r1">전직 전 복사</button><button data-r="r2">전직 후 복사</button><button id="updbtn" class="upd" title="업데이트 확인">⟳</button></div>
+<div class="rx-rg"><span class="lab">정규식</span><select id="rx-sel" title="저장한 정규식 고르기"></select><button id="rx-copy" class="rxc">복사</button><button id="rx-man" class="rxm" title="정규식 메모장 열기 (추가·수정·삭제)">📝</button><button id="updbtn" class="upd" title="업데이트 확인">⟳</button></div>
 </div>
 <script src="act_data.js"></script>
 <script src="act_extra.js"></script>
@@ -3548,10 +3572,6 @@ function show(t,save){curTab=String(t);tabs.forEach(function(b){b.classList.togg
  if(save!==false)LS.setItem('vtab2',t); if(t!=4)focusTree(+t); else if(window.__actShown)window.__actShown();}
 tabs.forEach(function(b){b.onclick=function(){show(b.getAttribute('data-t'))}});
 // ---------- copy ----------
-document.querySelectorAll('.rx button[data-r]').forEach(function(b){b.onclick=function(){var t=document.getElementById(b.getAttribute('data-r')).textContent,o=b.textContent;
- function done(){b.textContent='복사됨 ✓';b.classList.add('ok');setTimeout(function(){b.textContent=o;b.classList.remove('ok')},1200)}
- function fb(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}
- if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,fb);else fb();}});
 // ---------- checkboxes ----------
 document.querySelectorAll('input[data-k]').forEach(function(c){var k='v_'+c.getAttribute('data-k');c.checked=LS.getItem(k)==='1';
  var row=c.closest('.rw'); if(row)row.classList.toggle('done',c.checked);
@@ -3622,7 +3642,7 @@ function winRender(s){if(s.op==null)return; document.getElementById('w-op').text
  if(s.hkfail)warn+='등록 실패한 단축키: '+s.hkfail+' (다른 프로그램이 사용 중) · 위 버튼이나 트레이 메뉴를 쓰세요. ';
  if(s.gameadmin&&!s.admin)warn+='게임이 관리자 권한으로 실행 중입니다. 단축키가 안 들으면 트레이 메뉴 [관리자 권한으로 다시 실행]을 누르세요.';
  document.body.classList.toggle('peek',!!s.peek); document.body.classList.toggle('frameless',!!s.frameless);
- var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.5.2 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.5.2'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
+ var vl=document.getElementById('verline'); if(vl)vl.textContent='화면 v1.5.5 · 실행기 v'+(s.ver||'?')+(s.ver&&s.ver!=='1.5.5'?' · 버전이 서로 다릅니다. 압축을 다시 덮어써 주세요':'');
  var pk=s.peekkey||'';
  if(warn){k.textContent=warn;k.classList.add('warn')}
  else if(s.ct&&pk){k.textContent=s.peek?'조작 가능 ('+pk+' 누르는 중) · 손을 떼면 다시 클릭 통과':'클릭 통과 중 · '+pk+' 키를 누르고 있는 동안 오버레이를 조작할 수 있습니다';k.classList.remove('warn')}
@@ -3711,7 +3731,7 @@ var VW={rot:+(LS.getItem('ag_rot')||0),fx:LS.getItem('ag_fx')==='1',fy:LS.getIte
 function T(x,y){var u=x-130,v=y-82.5;if(VW.fx)u=-u;if(VW.fy)v=-v;var a=VW.rot*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
  var X=u*c-v*s,Y=u*s+v*c;if(EXT){EXT[0]=Math.min(EXT[0],X);EXT[1]=Math.max(EXT[1],X);EXT[2]=Math.min(EXT[2],Y);EXT[3]=Math.max(EXT[3],Y)}
  return [130+FIT.dx+X*FIT.k,OY+FIT.dy+Y*FIT.k]}
-var VMODE=LS.getItem('ag_vmode')||'ter',FLAT=VMODE!=='3d',TER=window.ACT_TERRAIN||{};
+var VMODE='ter',FLAT=VMODE!=='3d',TER=window.ACT_TERRAIN||{};
 function P(x,y){var q=T(x,y);if(FLAT)return [q[0],q[1]-2];x=q[0];y=q[1];var t=Math.max(0,Math.min(1,y/165)),s=0.80+0.20*t;return [130+(x-130)*s,24+y*0.73]}
 function f1(v){return Math.round(v*10)/10}
 function pp(x,y){var p=P(x,y);return f1(p[0])+','+f1(p[1])}
@@ -3737,7 +3757,7 @@ function terrain(raw,b){if(L.measure){var n=String(raw).trim().split(/[\s,]+/).m
  L.top.push('<polygon points="'+top+'" fill="'+t.top+'"/><polygon points="'+top+'" fill="url(#agLight)"/><polygon points="'+top+'" fill="url(#agTex)"/><polygon points="'+top+'" fill="none" stroke="'+t.rim+'" stroke-width="1.1" stroke-linejoin="round" opacity=".85"/>')}
 function pit(raw){var id='agp'+(uid++),top=projPts(raw);if(FLAT){L.pit.push('<polygon points="'+top+'" fill="#131315" stroke="#58585c" stroke-width="1"/>');return}
  L.pit.push('<clipPath id="'+id+'"><polygon points="'+top+'"/></clipPath><polygon points="'+top+'" fill="#2a2018"/><polygon points="'+projPts(raw,5)+'" fill="#040303" clip-path="url(#'+id+')"/><polygon points="'+top+'" fill="none" stroke="#000" stroke-width="1.2"/>')}
-function label(gx,gy,above,t,color,border,ay){var fs=9.2,w=Math.max(26,tw(t,fs)),h=fs+6;if(FLAT){if(SHOW.label===0)return;fs=8.6;w=tw(t,fs)-4;h=12;L.label.push({x:gx+w/2+8,y:gy-9,w:w,h:h,t:t,c:color||'#ff9a4a',b:border||'#ff9a4a',ax:null,ay:null});return}L.label.push({x:gx,y:above?gy-30-h/2:gy+12+h/2,w:w,h:h,t:t,c:color||'#f4ead2',b:border||'#8a6a2a',ax:gx,ay:ay})}
+function label(gx,gy,above,t,color,border,ay){var fs=9.2,w=Math.max(26,tw(t,fs)),h=fs+6;if(FLAT){if(SHOW.label===0)return;fs=8.6;w=tw(t,fs)-4;h=12;L.label.push({x:gx+w/2+8,y:gy-9,w:w,h:h,t:t,c:color||'#ff9a4a',b:border||'#ff9a4a',ax:null,ay:null,cat:L.cat});return}L.label.push({x:gx,y:above?gy-30-h/2:gy+12+h/2,w:w,h:h,t:t,c:color||'#f4ead2',b:border||'#8a6a2a',ax:gx,ay:ay})}
 function pin(x,y,lbl,dy,inner,color,lc){if(L.measure){T(x,y);return}if(!SHOW[L.cat])return;var g=P(x,y),X=f1(g[0]),Y=f1(g[1]),iy=f1(g[1]-15);
  if(FLAT){var fi=FICON[L.cat](L.wp,L.perm),c=fi[1];L.pin.push({y:g[1],x:g[0],iy:g[1]-fi[2],s:'<g transform="translate('+X+' '+Y+')">'+fi[0]+'</g>'});if(lbl)label(g[0],g[1]-fi[2]+9,0,lbl,fi[3]);return}
  L.pin.push({y:g[1],x:g[0],iy:g[1]-15,s:'<g><ellipse cx="'+X+'" cy="'+Y+'" rx="7" ry="2.6" fill="#000" opacity=".6"/><line x1="'+X+'" y1="'+Y+'" x2="'+X+'" y2="'+(iy+5)+'" stroke="'+color+'" stroke-width="1.6" opacity=".9"/><circle cx="'+X+'" cy="'+Y+'" r="1.6" fill="'+color+'"/>'+
@@ -3769,7 +3789,7 @@ var S={
   else L.route.push('<path d="'+q+'" fill="none" stroke="'+c+'" stroke-width="'+(w+5)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".18"/><path d="'+q+'" fill="none" stroke="#000" stroke-width="'+(w+2.2)+'" stroke-linecap="round" stroke-linejoin="round" opacity=".7"/><path d="'+q+'" fill="none" stroke="'+c+'" stroke-width="'+w+'" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#'+mk+')"/>');
   return ''},
  dir:function(t){L.dir=t;return ''},
- tag:function(x,y,t,color){if(L.measure||!SHOW.note)return '';var g=P(x,y);if(FLAT){if(SHOW.label===0)return '';L.label.push({x:g[0],y:g[1],w:tw(t,8.2)-4,h:11,t:t,c:'#cfcfd4',b:'#cfcfd4',note:1});return ''}var fs=9.2,w=Math.max(26,tw(t,fs)),h=fs+6;L.label.push({x:g[0],y:g[1],w:w,h:h,t:t,c:'#e8dcc0',b:'#5a4a30'});return ''},
+ tag:function(x,y,t,color){if(L.measure||!SHOW.note)return '';var g=P(x,y);if(FLAT){if(SHOW.label===0)return '';L.label.push({x:g[0],y:g[1],w:tw(t,8.2)-4,h:11,t:t,c:'#cfcfd4',b:'#cfcfd4',note:1,cat:'note'});return ''}var fs=9.2,w=Math.max(26,tw(t,fs)),h=fs+6;L.label.push({x:g[0],y:g[1],w:w,h:h,t:t,c:'#e8dcc0',b:'#5a4a30'});return ''},
  start:function(x,y,l,dy){L.cat='start';if(l==null)l='입구';if(dy==null)dy=-14;var wp=/거점|포탈|마을|카라반|선착장|WP|Town|Portal|Caravan|Dock|Camp/i.test(l);L.wp=wp;
   pin(x,y,l,dy,DISC('#0f2a12','#58d36b',wp?'<polygon points="0,-3.8 2.6,0 0,3.8 -2.6,0" fill="#e4ffe8"/>':'<path d="M-1.6 3.4V-3.4L2.8 -1.6L-1.6 0.2" fill="#e4ffe8" stroke="#e4ffe8" stroke-width=".7" stroke-linejoin="round"/>'),'#58d36b','#c9f5cf');return ''},
  exit:function(x,y,l,dy){L.cat='exit';if(l==null)l='출구';if(dy==null)dy=14;
@@ -3828,7 +3848,7 @@ var CONF={certain:['확정','c1'],high:['높음','c2'],medium:['보통','c3'],ra
 function seedOf(id){return LS.getItem('ag_seed_'+id)==='B'?'B':'A'}
 function terOf(z){var a=EX.AREA[z.id];if(!a)return null;a=[].concat(a);for(var i=0;i<a.length;i++)if(TER[a[i]])return TER[a[i]];return null}
 var TPTS={};function terPts(t){if(t._p)return t._p;var n=t.d.match(/-?\d+(?:\.\d+)?/g).map(Number),o=[];for(var i=0;i+1<n.length;i+=6)o.push(n[i],n[i+1]);return t._p=o}
-function terDraw(t){return function(){L.terr=1;
+function terDraw(t,dir){return function(){L.terr=1;if(dir)L.dir=dir;
  if(L.measure){var q=terPts(t);for(var i=0;i+1<q.length;i+=2)T(q[i],q[i+1])}
  else{var a=VW.rot*Math.PI/180,c=Math.cos(a),sn=Math.sin(a),fx=VW.fx?-1:1,fy=VW.fy?-1:1,k=FIT.k,m0=k*c*fx,m1=k*sn*fx,m2=-k*sn*fy,m3=k*c*fy,e=130+FIT.dx-(m0*130+m2*82.5),f=OY+FIT.dy-(m1*130+m3*82.5)-2,M='matrix('+[m0,m1,m2,m3,e,f].map(function(v){return Math.round(v*1000)/1000}).join(' ')+')';
   L.top.push('<g transform="'+M+'"><path d="'+t.d+'" fill="#353635" fill-rule="evenodd" stroke="#b6b6ae" stroke-width=".9" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></g>')}
@@ -3839,7 +3859,16 @@ function terDraw(t){return function(){L.terr=1;
   else if(m[1]==='b')S.boss(x,y,l);
   else if(m[1]==='c'){L.cat='cp';pin(x,y,'',0)}
   else{L.cat='npc';pin(x,y,l,0)}})}}
-function mapSVG(z){var t=VMODE==='ter'&&terOf(z);if(t)return compose(terDraw(t));return compose((seedOf(z.id)==='B'&&D.SEED_B_LAYOUTS[z.id])||D.LAYOUTS[z.id])}
+var GUIDE=null;
+function mapSVG(z){var sch=(seedOf(z.id)==='B'&&D.SEED_B_LAYOUTS[z.id])||D.LAYOUTS[z.id],t=VMODE==='ter'&&terOf(z);GUIDE=null;
+ if(!t)return compose(sch);
+ var sv=SHOW,lb=SHOW.label;SHOW={start:1,exit:1,boss:1,reward:1,hint:1,note:1,cp:1,npc:1,label:1};var fl=FLAT;FLAT=true;compose(sch);FLAT=fl;SHOW=sv;
+ var seen={},items=[];L.label.forEach(function(l){var k=l.t;if(!k||seen[k]||/^(입구|출구|보스|보상|힌트)$/.test(k))return;seen[k]=1;items.push({t:l.t,cat:l.cat||'note'})});
+ GUIDE={dir:L.dir||'',items:items};var bn=BN.slice();
+ var out=compose(terDraw(t,GUIDE.dir));BN=BN.concat(bn);return out}
+var GCOL={start:'#58d36b',exit:'#ff9a4a',boss:'#ff6b5a',reward:'#ffd54a',hint:'#f1ead6',note:'#cfcfd4'},GLAB={start:'입구',exit:'출구·경로',boss:'보스',reward:'보상',hint:'힌트',note:'메모'};
+function guideHTML(){if(!GUIDE||!GUIDE.items.length)return '';var ord=['hint','exit','start','boss','reward','note'],h='<div class="ag-gh">도식 가이드 <small>지도 위치는 도식 기준이라 지형엔 글로만 표시</small></div><ul>';
+ GUIDE.items.slice().sort(function(a,b){return ord.indexOf(a.cat)-ord.indexOf(b.cat)}).forEach(function(i){h+='<li><i style="background:'+(GCOL[i.cat]||'#cfcfd4')+'"></i><em>'+(GLAB[i.cat]||'메모')+'</em>'+esc(i.t)+'</li>'});return h+'</ul>'}
 function isDone(id){return LS.getItem('ag_done_'+id)==='1'}
 function setDone(id,v){LS.setItem('ag_done_'+id,v?'1':'0')}
 var cur=Math.max(0,Math.min(Z.length-1,+(LS.getItem('ag_cur')||0))), act=Z[cur].act;
@@ -3869,7 +3898,8 @@ function render(){oldMode(false);var mb=document.getElementById('ag-map');if(mb)
  var sm=D.SEED_META[z.id],sd=document.getElementById('ag-seed');
  if(sm){var s=seedOf(z.id);sd.innerHTML='<button data-s="A"'+(s==='A'?' class="on"':'')+'>'+esc(sm.aKo)+'</button><button data-s="B"'+(s==='B'?' class="on"':'')+'>'+esc(sm.bKo)+'</button>';sd.hidden=false;
   sd.querySelectorAll('button').forEach(function(b){b.onclick=function(){LS.setItem('ag_seed_'+z.id,b.getAttribute('data-s'));render()}})} else {sd.hidden=true;sd.innerHTML=''}
- document.getElementById('ag-map').innerHTML=mapSVG(z); zoomApply();
+ if(z.id!==lastZoneV){lastZoneV=z.id;if(VMODE!=='ter'){VMODE='ter';FLAT=true;mb&&mb.classList.add('flat');if(sb)sb.textContent='지형'}}
+ document.getElementById('ag-map').innerHTML=mapSVG(z); zoomApply();var gd=document.getElementById('ag-guide');if(gd){var gh=guideHTML();gd.innerHTML=gh;gd.hidden=!gh}
  
  document.getElementById('ag-info').innerHTML=infoHTML(z);
  var zd=isDone(z.id);document.getElementById('ag-undo').hidden=!zd;document.getElementById('ag-donext').textContent=zd?'✓ 완료됨 · 다음 →':'완료하고 다음 →';
@@ -3880,7 +3910,7 @@ function render(){oldMode(false);var mb=document.getElementById('ag-map');if(mb)
 
 }
 Z.forEach(function(z,i){z.index=i});
-var lastScr=-1;var ZM={z:1,cx:130,cy:VBH/2};
+var lastScr=-1,lastZoneV='';var ZM={z:1,cx:130,cy:VBH/2};
 function zoomApply(){var sv=document.querySelector('#ag-map svg');if(!sv)return;var w=260/ZM.z,h=VBH/ZM.z;
  ZM.cx=Math.max(w/2,Math.min(260-w/2,ZM.cx));ZM.cy=Math.max(h/2,Math.min(VBH-h/2,ZM.cy));sv.setAttribute('viewBox',f1(ZM.cx-w/2)+' '+f1(ZM.cy-h/2)+' '+f1(w)+' '+f1(h));
  document.getElementById('ag-zv').textContent=ZM.z>1.01?Math.round(ZM.z*100)+'%':'전체 보기'}
@@ -3954,6 +3984,36 @@ var s3=document.getElementById('ag-3d');if(s3)s3.onclick=function(){VMODE={ter:'
 window.__actShown=function(){render()};
 render();
 })();
+// ---------- 정규식 메모장 ----------
+(function(){var LS=localStorage,K='rx_list',sel=document.getElementById('rx-sel');if(!sel)return;
+var pan=document.getElementById('rx-pan'),list=document.getElementById('rp-list'),nm=document.getElementById('rp-name'),tx=document.getElementById('rp-text'),cnt=document.getElementById('rp-cnt'),sv=document.getElementById('rp-save'),cc=document.getElementById('rp-cancel'),edit=-1;
+function get(){try{return JSON.parse(LS.getItem(K)||'[]')}catch(e){return []}}
+function put(a){LS.setItem(K,JSON.stringify(a));draw()}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function copy(t,btn){var o=btn.textContent;function done(){btn.textContent='복사됨 ✓';btn.classList.add('ok');setTimeout(function(){btn.textContent=o;btn.classList.remove('ok')},1200)}
+ function fb(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}
+ if(navigator.clipboard)navigator.clipboard.writeText(t).then(done,fb);else fb()}
+function draw(){var a=get(),c=+(LS.getItem('rx_cur')||0);if(c>=a.length)c=0;
+ sel.innerHTML=a.length?a.map(function(r,i){return '<option value="'+i+'"'+(i===c?' selected':'')+'>'+esc(r.n)+'</option>'}).join(''):'<option value="-1">저장된 정규식 없음 · 📝 눌러 추가</option>';
+ document.getElementById('rx-copy').disabled=!a.length;
+ list.innerHTML=a.length?a.map(function(r,i){return '<div class="rp-i'+(i===c?' cur':'')+'"><b>'+esc(r.n)+'</b><code>'+esc(r.t)+'</code><span class="bt"><button data-a="cp" data-i="'+i+'">복사</button><button data-a="up" data-i="'+i+'" title="위로">▲</button><button data-a="ed" data-i="'+i+'">수정</button><button data-a="rm" data-i="'+i+'">삭제</button></span></div>'}).join(''):'<div class="rp-empty">아직 저장한 정규식이 없습니다. 아래에 이름과 정규식을 넣고 [저장]을 누르세요.</div>';
+ list.querySelectorAll('button[data-a]').forEach(function(b){b.onclick=function(){var i=+b.getAttribute('data-i'),a=get(),k=b.getAttribute('data-a');
+  if(k==='cp'){LS.setItem('rx_cur',i);copy(a[i].t,b);sel.value=i}
+  else if(k==='up'){if(i>0){var t=a[i];a[i]=a[i-1];a[i-1]=t;put(a)}}
+  else if(k==='ed'){edit=i;nm.value=a[i].n;tx.value=a[i].t;sv.textContent='수정 저장';cc.hidden=false;count();tx.focus()}
+  else if(k==='rm'){if(b.getAttribute('data-sure')){a.splice(i,1);if(edit===i)reset();put(a)}else{b.setAttribute('data-sure','1');b.textContent='정말?';setTimeout(function(){b.removeAttribute('data-sure');b.textContent='삭제'},2500)}}}})}
+function count(){cnt.textContent=tx.value.length+'자'}
+function reset(){edit=-1;nm.value='';tx.value='';sv.textContent='저장';cc.hidden=true;count()}
+tx.oninput=count;cc.onclick=reset;
+sv.onclick=function(){var t=tx.value.trim(),n=nm.value.trim()||('정규식 '+(get().length+1));if(!t){tx.focus();return}var a=get();
+ if(edit>=0&&a[edit]){a[edit]={n:n,t:t}}else{a.push({n:n,t:t});LS.setItem('rx_cur',a.length-1)}put(a);reset()};
+sel.onchange=function(){LS.setItem('rx_cur',sel.value);draw()};
+document.getElementById('rx-copy').onclick=function(){var a=get(),i=+sel.value;if(a[i])copy(a[i].t,this)};
+function place(){var rx=document.querySelector('.rx');pan.style.bottom=(rx.offsetHeight+4)+'px'}
+document.getElementById('rx-man').onclick=function(){pan.hidden=!pan.hidden;if(!pan.hidden){place();draw()}};
+document.getElementById('rp-x').onclick=function(){pan.hidden=true;reset()};
+window.addEventListener('resize',function(){if(!pan.hidden)place()});
+draw();count()})();
 
 </script>
 </body>
