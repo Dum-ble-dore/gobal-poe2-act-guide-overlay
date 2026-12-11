@@ -107,13 +107,14 @@ public class OverlayCtl : NativeWindow, IDisposable {
     [DllImport("user32.dll")] static extern bool GetCursorPos(out PT p);
     [DllImport("user32.dll")] static extern int SetWindowRgn(IntPtr h, IntPtr rgn, bool redraw);
     [DllImport("gdi32.dll")] static extern IntPtr CreateRoundRectRgn(int l, int t, int r, int b, int w, int h);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);   // v2.4.5: a region the system did not take must be freed
     string rgnCur = "0";   // auto-hide: window clipped to the guide card ("l x t x r x b x radius" in window pixels), "0" = whole window
     void SetCardRegion(string a) {
         if (target == IntPtr.Zero || !IsWindow(target) || !ownTarget) { rgnCur = "0"; return; }
         string[] v = (a ?? "").Split('x'); int l, t, r, b, rd;
         if (v.Length == 5 && int.TryParse(v[0], out l) && int.TryParse(v[1], out t) && int.TryParse(v[2], out r) && int.TryParse(v[3], out b) && int.TryParse(v[4], out rd) && r - l > 40 && b - t > 40) {
             IntPtr g = CreateRoundRectRgn(l, t, r + 1, b + 1, rd, rd);
-            if (g != IntPtr.Zero && SetWindowRgn(target, g, true) != 0) rgnCur = a;
+            if (g != IntPtr.Zero) { if (SetWindowRgn(target, g, true) != 0) rgnCur = a; else DeleteObject(g); }
         } else {
             try { SetWindowRgn(target, IntPtr.Zero, true); } catch { }
             rgnCur = "0";
@@ -161,7 +162,8 @@ public class OverlayCtl : NativeWindow, IDisposable {
     volatile string updPhase = "", updMsg = "", updNew = "";
     volatile bool stateDirty = false, updHold = false;
     long updDeadline = 0; const int UpdDelaySec = 30;
-    void UpdSet(string phase, string msg) { updPhase = phase; updMsg = msg ?? ""; stateDirty = true; }
+    readonly object updLock = new object();   // v2.4.5: update fields change on a worker thread and are read by the timer
+    void UpdSet(string phase, string msg) { lock (updLock) { updPhase = phase; updMsg = msg ?? ""; } stateDirty = true; }
     int updTicks = 0;
     string area = ""; int areaLevel = 0; string scene = "";
     long parseSeq = 0, areaSeq = -1000, areaLogSec = -1000;
@@ -175,7 +177,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     bool charsDirty = false;
     string lastCmd = "";
     System.Windows.Forms.Timer cmdTimer;
-    static readonly Regex CmdRx = new Regex(@"#cmd=(?<c>[a-z]+)(?::(?<a>[^@]*))?@(?<id>\d+)");
+    static readonly Regex CmdRx = new Regex(@"#cmd=(?<c>[a-z]+)(?::(?<a>[^@]*))?@(?<id>[0-9a-zA-Z_]+)");
     List<string[]> chars = new List<string[]>(); // name, class, level (most recent last)
     static readonly Regex LogTsRx = new Regex(@"^(?<y>\d{4})/(?<m>\d{2})/(?<d>\d{2})\s+(?<h>\d{2}):(?<mi>\d{2}):(?<s>\d{2})");
     static readonly Regex SceneRx = new Regex(@"\[SCENE\] Set Source \[(?<n>[^\]]+)\]");
@@ -252,7 +254,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         peekTimer.Tick += (s, e) => PeekTick();
         peekTimer.Start();
         cmdTimer = new System.Windows.Forms.Timer();
-        cmdTimer.Interval = 120;
+        cmdTimer.Interval = 60;
         cmdTimer.Tick += (s, e) => CmdTick();
         cmdTimer.Start();
         logTimer = new System.Windows.Forms.Timer();
@@ -384,19 +386,34 @@ public class OverlayCtl : NativeWindow, IDisposable {
         return AutoDetect();
     }
 
+    // v2.4.4: POE1 and POE2 share exe and registry names, so only folders that look like POE2 count
+    static bool IsPoe2(string path) {
+        string s = (path ?? "").ToLowerInvariant().Replace(" ", "").Replace("_", "");
+        return s.Contains("exile2") || s.Contains("poe2") || s.Contains("엑자일2");
+    }
+
     public static string AutoDetect() {
+        // v2.4.4: Korean Kakao client default install first
+        foreach (DriveInfo d in DriveInfo.GetDrives()) {
+            try {
+                if (d.DriveType != DriveType.Fixed || !d.IsReady) continue;
+                string k = Path.Combine(d.RootDirectory.FullName, @"Daum Games\Path of Exile2\logs\KakaoClient.txt");
+                if (File.Exists(k)) return k;
+            } catch { }
+        }
         try {
             foreach (Process p in Process.GetProcesses()) {
                 if (!p.ProcessName.StartsWith("PathOfExile", StringComparison.OrdinalIgnoreCase)) continue;
                 try {
                     string exe = p.MainModule.FileName;
+                    if (!IsPoe2(exe)) continue;
                     string f = Newest(Path.Combine(Path.GetDirectoryName(exe), "logs"));
                     if (f != null) return f;
                 } catch { }
             }
         } catch { }
         var roots = new System.Collections.Generic.List<string>();
-        roots.AddRange(FromRegistry());
+        roots.AddRange(FromRegistry().FindAll(IsPoe2));
         string[] games = { "Path of Exile 2", "Path of Exile2", "PathOfExile2", "POE2" };
         string[] pubs = { "", "Kakaogames", "Kakao Games", "KakaoGames", "Daum Games", "DaumGames", "Grinding Gear Games", "Games", "Game",
                           @"Steam\steamapps\common", @"SteamLibrary\steamapps\common", @"Program Files (x86)\Steam\steamapps\common",
@@ -538,26 +555,45 @@ public class OverlayCtl : NativeWindow, IDisposable {
     }
 
     int UpdLeft() {
-        if (updPhase != "ready" || updHold || updDeadline == 0) return -1;
-        long d = (updDeadline - DateTime.Now.Ticks) / TimeSpan.TicksPerSecond;
-        return d < 0 ? 0 : (int)d;
+        lock (updLock) {
+            if (updPhase != "ready" || updHold || updDeadline == 0) return -1;
+            long d = (updDeadline - DateTime.Now.Ticks) / TimeSpan.TicksPerSecond;
+            return d < 0 ? 0 : (int)d;
+        }
     }
 
     void WriteState() {
         try {
+            string uPh, uMsg, uNew; bool uHold;
+            lock (updLock) { uPh = updPhase; uMsg = updMsg; uNew = updNew; uHold = updHold; }
             string js = "window.__ovState&&window.__ovState({\"level\":" + level + ",\"name\":\"" + J(charName) + "\",\"cls\":\"" + J(charClass) +
                 "\",\"t\":" + (stamp % 100000000) + ",\"log\":\"" + J(logPath) + "\",\"raw\":\"" + J(rawLine) + "\",\"area\":\"" + J(area) + "\",\"scene\":\"" + J(scene) + "\",\"alvl\":" + areaLevel + ",\"live\":1,\"note\":\"" + J(note) + "\",\"only\":\"" + J(onlyChar) + "\",\"chars\":" + CharsJson() + ",\"cfgchar\":" + (ReadKey(CfgPath, "Character") != null ? 1 : 0) + ",\"league\":\"" + J(ReadKey(CfgPath, "League")) + "\",\"op\":" + opacity + ",\"top\":" + (onTop ? 1 : 0) + ",\"ct\":" + (clickThrough ? 1 : 0) +
-                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"frameless\":" + (frameless || titleCut || ownTarget ? 1 : 0) + ",\"host\":" + (ownTarget ? 1 : 0) + ",\"rgn\":\"" + J(rgnCur) + "\",\"upd\":\"" + J(updPhase) + "\",\"updmsg\":\"" + J(updMsg) + "\",\"updnew\":\"" + J(updNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (updHold ? 1 : 0) + "});";
+                ",\"hkfail\":\"" + J(hkFail) + "\",\"admin\":" + (isAdmin ? 1 : 0) + ",\"gameadmin\":" + (gameAdmin ? 1 : 0) + ",\"peek\":" + (peek ? 1 : 0) + ",\"peekkey\":\"" + J(peekName) + "\",\"ver\":\"" + J(verText) + "\",\"frameless\":" + (frameless || titleCut || ownTarget ? 1 : 0) + ",\"host\":" + (ownTarget ? 1 : 0) + ",\"rgn\":\"" + J(rgnCur) + "\",\"upd\":\"" + J(uPh) + "\",\"updmsg\":\"" + J(uMsg) + "\",\"updnew\":\"" + J(uNew) + "\",\"updleft\":" + UpdLeft() + ",\"updhold\":" + (uHold ? 1 : 0) + "});";
             charsDirty = false;
             byte[] data = new UTF8Encoding(false).GetBytes(js);
             string stPath = Path.Combine(dir, "state.js");
-            for (int t = 0; t < 3; t++) {
-                try {
-                    using (var fs = new FileStream(stPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) {
-                        fs.Write(data, 0, data.Length);
-                    }
-                    break;
-                } catch { if (t < 2) Thread.Sleep(15); }
+            // v2.4.5: write a temp file first and swap it in, so the page never reads a half-written state.js
+            string tmpPath = stPath + ".tmp";
+            bool swapped = false;
+            try {
+                File.WriteAllBytes(tmpPath, data);
+                for (int t = 0; t < 3 && !swapped; t++) {
+                    try {
+                        if (File.Exists(stPath)) File.Replace(tmpPath, stPath, null, true); else File.Move(tmpPath, stPath);
+                        swapped = true;
+                    } catch { if (t < 2) Thread.Sleep(15); }
+                }
+            } catch { }
+            if (!swapped) {
+                try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+                for (int t = 0; t < 3; t++) {
+                    try {
+                        using (var fs = new FileStream(stPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite)) {
+                            fs.Write(data, 0, data.Length);
+                        }
+                        break;
+                    } catch { if (t < 2) Thread.Sleep(15); }
+                }
             }
         } catch { }
     }
@@ -580,11 +616,15 @@ public class OverlayCtl : NativeWindow, IDisposable {
     void Tick() {
         if (pendingMsg != null) { string pm = pendingMsg; pendingMsg = null; Balloon(pm); }
         if (pendingRestart) { pendingRestart = false; Restart(); return; }
-        if (updPhase == "ready" && !updHold) {
-            if (updDeadline == 0) updDeadline = DateTime.Now.AddSeconds(UpdDelaySec).Ticks;
-            if (DateTime.Now.Ticks >= updDeadline) { Restart(); return; }
-            stateDirty = true;
+        bool updWait = false, updGo = false;
+        lock (updLock) {
+            if (updPhase == "ready" && !updHold) {
+                if (updDeadline == 0) updDeadline = DateTime.Now.AddSeconds(UpdDelaySec).Ticks;
+                updGo = DateTime.Now.Ticks >= updDeadline; updWait = true;
+            }
         }
+        if (updGo) { Restart(); return; }
+        if (updWait) stateDirty = true;
         if (stateDirty) { stateDirty = false; WriteState(); }
         updTicks++;
         if (updTicks % 10 == 2) CheckGameAdmin();
@@ -689,7 +729,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
             case "openlog": OpenLogFolder(); break;
             case "update": CheckUpdate(true); break;
             case "restart": if (updPhase == "ready") Restart(); break;
-            case "later": if (updPhase == "ready") { updHold = true; stateDirty = true; } break;
+            case "later": lock (updLock) { if (updPhase == "ready") updHold = true; } stateDirty = true; break;
             case "updclose": if (updPhase == "err") UpdSet("", ""); break;
             case "opup": Step(10); break;
             case "opdn": Step(-10); break;
@@ -840,9 +880,11 @@ public class OverlayCtl : NativeWindow, IDisposable {
                 if (cut <= 0 || cut >= h - 40) return;
                 rgn = CreateRectRgn(0, cut, w, h); how = "metrics";
             }
+            if (rgn == IntPtr.Zero) return;
             try { PT o = new PT(); ClientToScreen(target, ref o); uint dpi = 0; try { dpi = GetDpiForWindow(target); } catch { }
                 File.WriteAllText(Path.Combine(dir, "launcher_diag.txt"), "title-cut " + how + "  window " + r.L + "," + r.T + " " + w + "x" + h + "  client-origin " + o.X + "," + o.Y + "  viewport " + vpW + "x" + vpH + "  inset " + inset + " top " + top + "  child " + (haveCr ? (cr.L + "," + cr.T + " " + (cr.R - cr.L) + "x" + (cr.B - cr.T)) : "none") + "  dpi " + dpi + "  metrics-cut " + TitleCut(r) + "\r\n"); } catch { }
             if (SetWindowRgn(target, rgn, true) != 0) { titleCut = true; titleW = w; titleH = h; stateDirty = true; }
+            else DeleteObject(rgn);
         } catch { } finally { DpiOff(dc); }
     }
     bool ContentRect(out RECT cr) {
@@ -984,7 +1026,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
     // ---------- GitHub auto update ----------
     // update.txt (shipped with the files):  Repo=owner/name   Branch=main
     // config.txt (personal) may override with UpdateRepo= / UpdateBranch= and turn it off with AutoUpdate=0
-    static readonly string[] Keep = { "config.txt", "state.js", "update_sha.txt", "launcher_error.txt" };
+    static readonly string[] Keep = { "config.txt", "state.js", "state.js.tmp", "update_sha.txt", "launcher_error.txt", "launcher_diag.txt", "launcher_webview2.txt" };
 
     void CheckUpdate(bool manual) {
         if (!manual && !AutoUpdateOn()) return;
@@ -1042,7 +1084,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
             if (manual) pendingMsg = "이미 최신 버전입니다 (현재 " + localV + ").";
             return;
         }
-        if (rawV != null) updNew = rawV.ToString();
+        if (rawV != null) lock (updLock) { updNew = rawV.ToString(); }
         UpdSet("down", "새 버전" + (rawV != null ? " v" + rawV : "") + "을 내려받는 중입니다...");
 
         string tmp = Path.Combine(Path.GetTempPath(), "GobalActUpd_" + Guid.NewGuid().ToString("N"));
@@ -1101,9 +1143,12 @@ public class OverlayCtl : NativeWindow, IDisposable {
             }
             File.WriteAllText(shaFile, sha);
             if (changed.Count == 0) { UpdSet("", ""); if (manual) pendingMsg = "이미 최신 버전입니다."; return; }
-            updNew = remoteV.ToString();
-            updHold = false; updDeadline = 0;
-            UpdSet("ready", "v" + updNew + " 업데이트 준비 완료 (" + changed.Count + "개 파일)");
+            lock (updLock) {
+                updNew = remoteV.ToString();
+                updHold = false; updDeadline = 0;
+                updPhase = "ready"; updMsg = "v" + updNew + " 업데이트 준비 완료 (" + changed.Count + "개 파일)";
+            }
+            stateDirty = true;
             pendingMsg = "v" + updNew + " 업데이트가 준비되었습니다. " + UpdDelaySec + "초 뒤 자동으로 다시 시작합니다.";
         } finally {
             try { Directory.Delete(tmp, true); } catch { }
@@ -1160,6 +1205,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
         if (logTimer != null) logTimer.Stop();
         if (cmdTimer != null) cmdTimer.Stop();
         if (peekTimer != null) peekTimer.Stop();
+        if (dragTimer != null) dragTimer.Stop();
         if (tray != null) { tray.Visible = false; tray.Dispose(); }
         DestroyHandle();
     }
@@ -1212,28 +1258,87 @@ public class SetupForm : Form {
     }
 
     public static bool Run(string dir, bool again) {
-        using (var f = new SetupForm(dir, again)) return f.ShowDialog() == DialogResult.OK;
+        // v2.4.10: draw at the real screen scale (125%/150%) instead of a stretched, blurry 100% bitmap
+        IntPtr oldDpi = IntPtr.Zero;
+        try { oldDpi = SetThreadDpiAwarenessContext(new IntPtr(-2)); } catch { }   // DPI_AWARENESS_CONTEXT_SYSTEM_AWARE
+        try {
+            LoadFonts(dir);
+            using (var f = new SetupForm(dir, again)) return f.ShowDialog() == DialogResult.OK;
+        } finally {
+            if (oldDpi != IntPtr.Zero) { try { SetThreadDpiAwarenessContext(oldDpi); } catch { } }
+        }
+    }
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
+    // v2.4.9: same look as the overlay (Pretendard text, Cinzel "GOBAL"), loaded from the fonts folder; Malgun Gothic if anything fails
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern int AddFontResourceEx(string name, uint fl, IntPtr res);
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
+    static System.Drawing.Text.PrivateFontCollection pfc;
+    static FontFamily famMed, famBold, famTitle;
+    static void LoadFonts(string dir) {
+        if (pfc != null) return;
+        pfc = new System.Drawing.Text.PrivateFontCollection();
+        foreach (string fn in new[] { "Pretendard-Medium.ttf", "Pretendard-Bold.ttf", "Cinzel-Bold.ttf" }) {
+            try {
+                string f = Path.Combine(dir, "fonts", fn);
+                if (!File.Exists(f)) continue;
+                pfc.AddFontFile(f);
+                AddFontResourceEx(f, 0x10, IntPtr.Zero);   // FR_PRIVATE: lets GDI text drawing find it too
+            } catch { }
+        }
+        try {
+            foreach (FontFamily ff in pfc.Families) {
+                if (ff.Name == "Pretendard Medium" && ff.IsStyleAvailable(FontStyle.Regular)) famMed = ff;
+                else if (ff.Name == "Pretendard" && ff.IsStyleAvailable(FontStyle.Bold)) famBold = ff;
+                else if (ff.Name == "Cinzel" && ff.IsStyleAvailable(FontStyle.Bold)) famTitle = ff;
+            }
+        } catch { }
+    }
+    static Font Installed(string name, float size, FontStyle st) {
+        try { var f = new Font(name, size, st); if (f.Name == name) return f; f.Dispose(); } catch { }
+        return null;
+    }
+    static Font UiFont(float size, bool bold) {
+        Font sys = bold ? Installed("Pretendard", size, FontStyle.Bold) : Installed("Pretendard Medium", size, FontStyle.Regular);
+        if (sys != null) return sys;   // Pretendard already installed on this PC
+        try {
+            if (bold && famBold != null) return new Font(famBold, size, FontStyle.Bold);
+            if (!bold && famMed != null) return new Font(famMed, size, FontStyle.Regular);
+        } catch { }
+        return new Font("Malgun Gothic", size, bold ? FontStyle.Bold : FontStyle.Regular);
+    }
+    static Font TitleFont(float size) {
+        Font sys = Installed("Cinzel", size, FontStyle.Bold); if (sys != null) return sys;
+        try { if (famTitle != null) return new Font(famTitle, size, FontStyle.Bold); } catch { }
+        return UiFont(size, true);
+    }
+    protected override void OnHandleCreated(EventArgs e) {
+        base.OnHandleCreated(e);
+        try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { }          // dark title bar (Windows 10 20H1+)
+        try { int c = 0x00201C1A; DwmSetWindowAttribute(Handle, 35, ref c, 4); } catch { }   // caption colour #1a1c20 (Windows 11)
+        try { int c = 0x003E3734; DwmSetWindowAttribute(Handle, 34, ref c, 4); } catch { }   // border colour #34373e (Windows 11)
     }
 
     static Label L(string t, int y, Color c, float size, bool bold) {
         var l = new Label();
         l.Text = t; l.AutoSize = false; l.Left = 20; l.Top = y; l.Width = 420; l.Height = (int)(size * 2.1f);
-        l.ForeColor = c; l.Font = new Font("Malgun Gothic", size, bold ? FontStyle.Bold : FontStyle.Regular);
+        l.ForeColor = c; l.Font = UiFont(size, bold); l.BackColor = Color.Transparent;
         return l;
     }
 
     SetupForm(string dir, bool again) {
         this.dir = dir;
-        Color bg = Color.FromArgb(18, 15, 13), gold = Color.FromArgb(236, 209, 147), txt = Color.FromArgb(216, 208, 194), dim = Color.FromArgb(150, 140, 120), box = Color.FromArgb(8, 7, 7);
+        // v2.4.9: overlay theme (grey tool window, white text, gold accents)
+        Color bg = Color.FromArgb(29, 31, 35), gold = Color.FromArgb(240, 215, 138), txt = Color.FromArgb(230, 232, 236), dim = Color.FromArgb(154, 160, 170), box = Color.FromArgb(22, 24, 27);
         Text = "Gobal POE2 Act Guide Overlay · 초기 설정";
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen; TopMost = true;
         ClientSize = new Size(460, 430); BackColor = bg; ForeColor = txt;
-        Font = new Font("Malgun Gothic", 9.5f);
+        Font = UiFont(9.5f, false);
         try { string ico = Path.Combine(dir, "icon.ico"); if (File.Exists(ico)) Icon = new Icon(ico); } catch { }
 
         try { string pi = Path.Combine(dir, "paw.png"); if (File.Exists(pi)) { var pb = new PictureBox(); pb.Image = Image.FromStream(new MemoryStream(File.ReadAllBytes(pi))); pb.SizeMode = PictureBoxSizeMode.Zoom; pb.Left = 18; pb.Top = 10; pb.Width = 34; pb.Height = 34; Controls.Add(pb); } } catch { }
-        var ttl = L("POE2 ACT GUIDE OVERLAY", 16, gold, 14f, true); ttl.Left = 58; ttl.Width = 382; Controls.Add(ttl);
+        var ttl = L("GOBAL", 14, gold, 15f, true); ttl.Font = TitleFont(15f); ttl.AutoSize = true; ttl.Left = 58; Controls.Add(ttl);
+        var ttl2 = L("액트 가이드 오버레이", 17, txt, 12f, true); ttl2.AutoSize = true; ttl2.Left = ttl.Right + 6; Controls.Add(ttl2);
         Controls.Add(L(again ? "설정을 다시 고릅니다." : "처음 실행입니다. 아래 세 가지를 확인한 뒤 [시작]을 누르세요.", 50, dim, 9.5f, false));
 
         // 1. character
@@ -1282,11 +1387,16 @@ public class SetupForm : Form {
         string lg = Read(dir, "League");
         int li = lg == null ? -1 : Array.IndexOf(Leagues, lg);
         league.SelectedIndex = li >= 0 ? li : 0;
+        // layout above is in 100% pixels; scale it to the screen DPI (fonts are in points and already follow the DPI)
+        AutoScaleDimensions = new SizeF(96F, 96F);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        try { PerformAutoScale(); } catch { }
     }
 
     static void Style(Button b, Color c) {
         b.FlatStyle = FlatStyle.Flat; b.FlatAppearance.BorderColor = c; b.ForeColor = c;
-        b.BackColor = Color.FromArgb(40, 31, 18); b.Font = new Font("Malgun Gothic", 9.5f, FontStyle.Bold);
+        b.BackColor = Color.FromArgb(37, 39, 44); b.Font = UiFont(9.5f, true);
+        b.FlatAppearance.MouseOverBackColor = Color.FromArgb(48, 52, 59); b.FlatAppearance.MouseDownBackColor = Color.FromArgb(58, 62, 70);
     }
 
     void FillNames(string logFile) {
