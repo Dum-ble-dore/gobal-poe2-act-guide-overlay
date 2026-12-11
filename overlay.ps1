@@ -1224,6 +1224,8 @@ public class SetupForm : Form {
     TextBox log;
     Label logInfo;
     string autoLog;
+    Label ttl2, ttlG;
+    int LogicalToDeviceUnits6() { try { using (var g = CreateGraphics()) return (int)Math.Round(6 * g.DpiX / 96f); } catch { return 6; } }
 
     static string Cfg(string dir) { return Path.Combine(dir, "config.txt"); }
 
@@ -1338,12 +1340,12 @@ public class SetupForm : Form {
 
         try { string pi = Path.Combine(dir, "paw.png"); if (File.Exists(pi)) { var pb = new PictureBox(); pb.Image = Image.FromStream(new MemoryStream(File.ReadAllBytes(pi))); pb.SizeMode = PictureBoxSizeMode.Zoom; pb.Left = 18; pb.Top = 10; pb.Width = 34; pb.Height = 34; Controls.Add(pb); } } catch { }
         var ttl = L("GOBAL", 14, gold, 15f, true); ttl.Font = TitleFont(15f); ttl.AutoSize = true; ttl.Left = 58; Controls.Add(ttl);
-        var ttl2 = L("액트 가이드 오버레이", 17, txt, 12f, true); ttl2.AutoSize = true; ttl2.Left = ttl.Right + 6; Controls.Add(ttl2);
+        ttl2 = L("액트 가이드 오버레이", 17, txt, 12f, true); ttl2.AutoSize = true; ttl2.Left = ttl.Right + 6; Controls.Add(ttl2); ttlG = ttl;
         Controls.Add(L(again ? "설정을 다시 고릅니다." : "처음 실행입니다. 아래 세 가지를 확인한 뒤 [시작]을 누르세요.", 50, dim, 9.5f, false));
 
         // 1. character
         Controls.Add(L("1. 캐릭터 이름", 84, gold, 10.5f, true));
-        name = new ComboBox(); name.DropDownStyle = ComboBoxStyle.DropDown;
+        name = new ComboBox(); name.DropDownStyle = ComboBoxStyle.DropDown; name.Font = UiFont(10f, false);   // v2.4.11: input boxes get their own font (they shrank when they inherited it)
         name.SetBounds(20, 110, 420, 26); name.BackColor = box; name.ForeColor = txt; name.FlatStyle = FlatStyle.Flat;
         Controls.Add(name);
         Controls.Add(L("로그에서 찾은 이름은 목록에 나옵니다. 없으면 직접 입력하세요. 비워 두면 모든 캐릭터를 따라갑니다.", 138, dim, 8.5f, false));
@@ -1351,14 +1353,14 @@ public class SetupForm : Form {
 
         // 2. league
         Controls.Add(L("2. 리그", 178, gold, 10.5f, true));
-        league = new ComboBox(); league.DropDownStyle = ComboBoxStyle.DropDownList;
+        league = new ComboBox(); league.DropDownStyle = ComboBoxStyle.DropDownList; league.Font = UiFont(10f, false);
         league.SetBounds(20, 204, 420, 26); league.BackColor = box; league.ForeColor = txt; league.FlatStyle = FlatStyle.Flat;
         league.Items.AddRange(Leagues);
         Controls.Add(league);
 
         // 3. log file
         Controls.Add(L("3. 게임 로그 파일 (Client.txt / KakaoClient.txt)", 244, gold, 10.5f, true));
-        log = new TextBox(); log.SetBounds(20, 270, 330, 26); log.BackColor = box; log.ForeColor = txt; log.BorderStyle = BorderStyle.FixedSingle;
+        log = new TextBox(); log.Font = UiFont(10f, false); log.SetBounds(20, 270, 330, 26); log.BackColor = box; log.ForeColor = txt; log.BorderStyle = BorderStyle.FixedSingle;
         Controls.Add(log);
         var browse = new Button(); browse.Text = "찾아보기"; browse.SetBounds(356, 268, 84, 28);
         Style(browse, gold);
@@ -1391,6 +1393,8 @@ public class SetupForm : Form {
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         try { PerformAutoScale(); } catch { }
+        // the title text sits right after "GOBAL" at the scaled size, centred on it
+        try { ttl2.Left = ttlG.Right + LogicalToDeviceUnits6(); ttl2.Top = ttlG.Top + Math.Max(0, (ttlG.Height - ttl2.Height) / 2); } catch { }
     }
 
     static void Style(Button b, Color c) {
