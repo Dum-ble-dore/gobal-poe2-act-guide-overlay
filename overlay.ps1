@@ -135,7 +135,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
 
     IntPtr target = IntPtr.Zero;
     int opacity = 100;         // percent (start fully visible)
-    bool clickThrough = false, onTop = true, hidden = false;
+    bool clickThrough = false, onTop = false, hidden = false; // v2.2.0: start not on top, no click-through
     NotifyIcon tray;
     ToolStripMenuItem autoItem, titleItem;
     // auto-hide title bar: clip the Edge caption off with a window region while the mouse is away; show it again on hover
@@ -297,30 +297,55 @@ public class OverlayCtl : NativeWindow, IDisposable {
 
     // install folders registered in Windows (Programs and Features)
     // character names seen in level-up lines of the log (most recent first)
-    public static List<string> ScanNames(string log) {
-        var names = new List<string>();
+    static bool HasLevelWord(string line) {
+        return line.IndexOf("level", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf("레벨", StringComparison.Ordinal) >= 0;
+    }
+
+    // v2.2.0: walk the log backwards in 4 MB chunks (newest line first) until onLine returns true or maxBytes are read
+    public static void ScanBack(string log, long endPos, long maxBytes, Func<string, bool> onLine) {
         try {
             using (var fs = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) {
-                long len = fs.Length, start = Math.Max(0, len - 8L * 1024 * 1024);
-                fs.Seek(start, SeekOrigin.Begin);
-                var buf = new byte[len - start];
-                int read = 0;
-                while (read < buf.Length) { int n = fs.Read(buf, read, buf.Length - read); if (n <= 0) break; read += n; }
-                int off = 0;
-                if (start > 0 && read > 0) {
-                    int fn = Array.IndexOf(buf, (byte)10, 0, read);
-                    if (fn >= 0 && fn + 1 < read) off = fn + 1;
-                }
-                string[] lines = Encoding.UTF8.GetString(buf, off, read - off).Split('\n');
-                for (int i = lines.Length - 1; i >= 0 && names.Count < 8; i--) {
-                    Match m = LvRx.Match(lines[i]);
-                    if (!m.Success) continue;
-                    string nm = m.Groups["name"].Value;
-                    if (!names.Exists(x => string.Equals(x, nm, StringComparison.OrdinalIgnoreCase))) names.Add(nm);
+                long end = Math.Min(endPos, fs.Length), stop = Math.Max(0, end - maxBytes);
+                byte[] carry = new byte[0];
+                const int CH = 4 * 1024 * 1024;
+                while (end > stop) {
+                    long start = Math.Max(stop, end - CH);
+                    int size = (int)(end - start);
+                    var buf = new byte[size + carry.Length];
+                    fs.Seek(start, SeekOrigin.Begin);
+                    int read = 0;
+                    while (read < size) { int n = fs.Read(buf, read, size - read); if (n <= 0) break; read += n; }
+                    Buffer.BlockCopy(carry, 0, buf, size, carry.Length);
+                    int total = size + carry.Length;
+                    int first = 0;
+                    if (start > stop) { first = Array.IndexOf(buf, (byte)10, 0, total); if (first < 0) { carry = buf; end = start; continue; } first++; }
+                    carry = new byte[first]; Buffer.BlockCopy(buf, 0, carry, 0, first);
+                    string[] lines = Encoding.UTF8.GetString(buf, first, total - first).Split('\n');
+                    for (int i = lines.Length - 1; i >= 0; i--) { if (onLine(lines[i].TrimEnd('\r'))) return; }
+                    end = start;
                 }
             }
         } catch { }
-        return names;
+    }
+
+    // character names seen in level-up lines (up to 64 MB back). Characters that levelled several times
+    // (your own) come before names seen once or twice (usually party members); otherwise most recent first.
+    public static List<string> ScanNames(string log) {
+        var order = new List<string>(); var cnt = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        long len = 0; try { len = new FileInfo(log).Length; } catch { return order; }
+        ScanBack(log, len, 64L * 1024 * 1024, ln => {
+            if (!HasLevelWord(ln)) return false;
+            Match m = LvRx.Match(ln);
+            if (!m.Success) return false;
+            string nm = m.Groups["name"].Value;
+            int c; cnt.TryGetValue(nm, out c); cnt[nm] = c + 1;
+            if (c == 0) order.Add(nm);
+            return order.Count >= 24;
+        });
+        var mine = order.FindAll(x => cnt[x] >= 3); var rest = order.FindAll(x => cnt[x] < 3);
+        mine.AddRange(rest);
+        if (mine.Count > 10) mine.RemoveRange(10, mine.Count - 10);
+        return mine;
     }
 
     static List<string> FromRegistry() {
@@ -440,6 +465,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
                 return true;
             }
         }
+        if (!HasLevelWord(line)) return false;
         Match m = LvRx.Match(line);
         if (!m.Success) return false;
         string v = m.Groups["lv"].Success ? m.Groups["lv"].Value : m.Groups["lv2"].Value;
@@ -485,6 +511,7 @@ public class OverlayCtl : NativeWindow, IDisposable {
                 logPos = start;
                 ReadFrom(start, len, start > 0);
                 logPos = len;
+                if (level == 0 && start > 0) BackfillLevel(start);
                 WriteState();
                 return;
             }
@@ -692,6 +719,24 @@ public class OverlayCtl : NativeWindow, IDisposable {
                 break;
             }
         }
+    }
+
+    // v2.2.0: the character has not levelled inside the last 8 MB: look further back (up to 160 MB) for its latest level line
+    void BackfillLevel(long before) {
+        ScanBack(logPath, before, 160L * 1024 * 1024, ln => {
+            if (!HasLevelWord(ln)) return false;
+            Match m = LvRx.Match(ln);
+            if (!m.Success) return false;
+            string v = m.Groups["lv"].Success ? m.Groups["lv"].Value : m.Groups["lv2"].Value;
+            int lv; if (!int.TryParse(v, out lv) || lv < 1 || lv > 100) return false;
+            string nm = m.Groups["name"].Value;
+            if (!chars.Exists(x => string.Equals(x[0], nm, StringComparison.OrdinalIgnoreCase)) && chars.Count < 6) { chars.Insert(0, new string[] { nm, m.Groups["cls"].Value, lv.ToString() }); charsDirty = true; }
+            if (onlyChar != null && !string.Equals(onlyChar, nm, StringComparison.OrdinalIgnoreCase)) return false;
+            level = lv; charName = nm; charClass = m.Groups["cls"].Value;
+            rawLine = ln.Length > 200 ? ln.Substring(ln.Length - 200) : ln;
+            stamp = DateTime.Now.Ticks;
+            return true;
+        });
     }
 
     void NoteChar(string n, string c, int lv) {
