@@ -1,2 +1,2 @@
 # Gobal POE2 Act Guide Overlay build version (auto update applies only a higher version)
-2.4.11
+2.4.13

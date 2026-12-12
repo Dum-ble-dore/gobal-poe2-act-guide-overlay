@@ -127,6 +127,18 @@ public class OverlayCtl : NativeWindow, IDisposable {
     // Edge is per-monitor DPI aware but this process is not: window rects come back scaled
     // unless this thread temporarily switches to per-monitor-v2 awareness.
     static IntPtr DpiOn() { try { return SetThreadDpiAwarenessContext(new IntPtr(-4)); } catch { return IntPtr.Zero; } }
+    // v2.4.13: the tray menu could draw its text at 100% size inside a scaled menu (small, spaced-out letters).
+    // Size the font for the DPI the menu window really has, and log what was seen for diagnosis.
+    void FixMenuFont(ContextMenuStrip m) {
+        try {
+            uint wd = 0; try { wd = GetDpiForWindow(m.Handle); } catch { }
+            float gd = 96f; using (var g = m.CreateGraphics()) gd = g.DpiX;
+            float sz = 9f * ((wd > 0 && gd > 0) ? wd / gd : 1f);
+            if (sz < 7f || sz > 24f) sz = 9f;
+            if (Math.Abs(m.Font.Size - sz) > 0.2f || m.Font.Name != "Malgun Gothic") m.Font = new Font("Malgun Gothic", sz);
+            try { File.WriteAllText(Path.Combine(dir, "launcher_diag.txt"), "tray-menu windowDpi " + wd + "  gdiDpi " + gd + "  font " + m.Font.Name + " " + m.Font.Size + "pt\r\n"); } catch { }
+        } catch { }
+    }
     static void DpiOff(IntPtr old) { if (old != IntPtr.Zero) { try { SetThreadDpiAwarenessContext(old); } catch { } } }
     static readonly IntPtr TOPMOST = new IntPtr(-1), NOTOPMOST = new IntPtr(-2);
     // frameless: hide the Edge title bar with a window region; move/resize driven from the page
@@ -216,6 +228,8 @@ public class OverlayCtl : NativeWindow, IDisposable {
         tray.Text = "Gobal POE2 Act Guide Overlay v" + verText;
         tray.Visible = true;
         var menu = new ContextMenuStrip();
+        menu.Font = new Font("Malgun Gothic", 9f);
+        menu.Opening += (s, e) => FixMenuFont(menu);
         menu.Items.Add("초기 설정 다시 하기 (캐릭터 · 리그 · 로그)...", null, (s, e) => { if (SetupForm.Run(dir, true)) ReconnectLog(); });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("로그 파일 지정...", null, (s, e) => PickLog());
@@ -1264,55 +1278,16 @@ public class SetupForm : Form {
         IntPtr oldDpi = IntPtr.Zero;
         try { oldDpi = SetThreadDpiAwarenessContext(new IntPtr(-2)); } catch { }   // DPI_AWARENESS_CONTEXT_SYSTEM_AWARE
         try {
-            LoadFonts(dir);
             using (var f = new SetupForm(dir, again)) return f.ShowDialog() == DialogResult.OK;
         } finally {
             if (oldDpi != IntPtr.Zero) { try { SetThreadDpiAwarenessContext(oldDpi); } catch { } }
         }
     }
     [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr ctx);
-    // v2.4.9: same look as the overlay (Pretendard text, Cinzel "GOBAL"), loaded from the fonts folder; Malgun Gothic if anything fails
-    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern int AddFontResourceEx(string name, uint fl, IntPtr res);
+    // v2.4.13: setup window uses Malgun Gothic (user decision); no private fonts are loaded any more
+    static Font UiFont(float size, bool bold) { return new Font("Malgun Gothic", size, bold ? FontStyle.Bold : FontStyle.Regular); }
+    static Font TitleFont(float size) { return UiFont(size, true); }
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int val, int size);
-    static System.Drawing.Text.PrivateFontCollection pfc;
-    static FontFamily famMed, famBold, famTitle;
-    static void LoadFonts(string dir) {
-        if (pfc != null) return;
-        pfc = new System.Drawing.Text.PrivateFontCollection();
-        foreach (string fn in new[] { "Pretendard-Medium.ttf", "Pretendard-Bold.ttf", "Cinzel-Bold.ttf" }) {
-            try {
-                string f = Path.Combine(dir, "fonts", fn);
-                if (!File.Exists(f)) continue;
-                pfc.AddFontFile(f);
-                AddFontResourceEx(f, 0x10, IntPtr.Zero);   // FR_PRIVATE: lets GDI text drawing find it too
-            } catch { }
-        }
-        try {
-            foreach (FontFamily ff in pfc.Families) {
-                if (ff.Name == "Pretendard Medium" && ff.IsStyleAvailable(FontStyle.Regular)) famMed = ff;
-                else if (ff.Name == "Pretendard" && ff.IsStyleAvailable(FontStyle.Bold)) famBold = ff;
-                else if (ff.Name == "Cinzel" && ff.IsStyleAvailable(FontStyle.Bold)) famTitle = ff;
-            }
-        } catch { }
-    }
-    static Font Installed(string name, float size, FontStyle st) {
-        try { var f = new Font(name, size, st); if (f.Name == name) return f; f.Dispose(); } catch { }
-        return null;
-    }
-    static Font UiFont(float size, bool bold) {
-        Font sys = bold ? Installed("Pretendard", size, FontStyle.Bold) : Installed("Pretendard Medium", size, FontStyle.Regular);
-        if (sys != null) return sys;   // Pretendard already installed on this PC
-        try {
-            if (bold && famBold != null) return new Font(famBold, size, FontStyle.Bold);
-            if (!bold && famMed != null) return new Font(famMed, size, FontStyle.Regular);
-        } catch { }
-        return new Font("Malgun Gothic", size, bold ? FontStyle.Bold : FontStyle.Regular);
-    }
-    static Font TitleFont(float size) {
-        Font sys = Installed("Cinzel", size, FontStyle.Bold); if (sys != null) return sys;
-        try { if (famTitle != null) return new Font(famTitle, size, FontStyle.Bold); } catch { }
-        return UiFont(size, true);
-    }
     protected override void OnHandleCreated(EventArgs e) {
         base.OnHandleCreated(e);
         try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { }          // dark title bar (Windows 10 20H1+)
